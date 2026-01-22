@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { WeeklyRoutine } from '../../../domain/entities/WeeklyRoutine';
 import { RoutineTracking } from '../../../domain/entities/ExerciseTracking';
 import { ExerciseInfo } from '../../../domain/entities/ExerciseInfo';
@@ -21,6 +22,7 @@ import type { ExerciseWeightStats } from '../../../application/services/WeightSt
 type View = 'weekly' | 'daily';
 
 export const HomePage = () => {
+  const navigate = useNavigate();
   const [routine, setRoutine] = useState<WeeklyRoutine>(defaultRoutine);
   const [tracking, setTracking] = useState<RoutineTracking | null>(null);
   const [currentView, setCurrentView] = useState<View>('weekly');
@@ -193,7 +195,7 @@ export const HomePage = () => {
 
   const handleLogout = () => {
     authService.logout();
-    window.location.reload(); // Recargar para volver a AuthPage
+    navigate('/auth', { replace: true });
   };
 
   return (

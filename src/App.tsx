@@ -1,24 +1,28 @@
-import { useState, useEffect } from 'react';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { HomePage } from './infrastructure/ui/pages/HomePage';
-import { AuthPage } from './infrastructure/ui/pages/AuthPage';
-import { AuthService } from './application/services/AuthService';
+import { LoginPage } from './infrastructure/ui/pages/LoginPage';
+import { RegisterPage } from './infrastructure/ui/pages/RegisterPage';
+import { ProtectedRoute } from './infrastructure/ui/components/ProtectedRoute';
 
 function App() {
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
-  const authService = new AuthService();
-
-  useEffect(() => {
-    const token = authService.getToken();
-    setIsAuthenticated(!!token);
-  }, []);
-
-  if (isAuthenticated === null) return null; // Esperar a cargar el token
-
-  if (!isAuthenticated) {
-    return <AuthPage onAuthSuccess={() => setIsAuthenticated(true)} />;
-  }
-
-  return <HomePage />;
+  return (
+    <BrowserRouter>
+      <Routes>
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/register" element={<RegisterPage />} />
+        <Route
+          path="/"
+          element={
+            <ProtectedRoute>
+              <HomePage />
+            </ProtectedRoute>
+          }
+        />
+        {/* Redirigir cualquier otra ruta a la raíz */}
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </BrowserRouter>
+  );
 }
 
 export default App;
