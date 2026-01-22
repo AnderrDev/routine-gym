@@ -1,7 +1,6 @@
 import { WeeklyRoutine } from '../../../../domain/entities/WeeklyRoutine';
 import { Exercise } from '../../../../domain/entities/Exercise';
 import { Trash2, Plus, Dumbbell } from 'lucide-react';
-import { clsx } from 'clsx';
 
 interface ExerciseSelectionStepProps {
     routine: WeeklyRoutine;
@@ -79,6 +78,27 @@ export const ExerciseSelectionStep = ({ routine, onChange, onOpenExerciseModal }
                                                     value={ex.reps}
                                                     onChange={(e) => handleUpdateExercise(dayIndex, exIndex, 'reps', e.target.value)}
                                                     className="bg-transparent w-full font-black text-white text-xs text-center focus:outline-none focus:text-gym-accent"
+                                                />
+                                            </div>
+                                            <div className="bg-gym-dark/50 rounded p-1.5 border border-gym-border/30">
+                                                <label className="text-[8px] text-gym-text-secondary font-bold uppercase block mb-0.5">Peso (kg)</label>
+                                                <input
+                                                    type="number"
+                                                    placeholder="0"
+                                                    step="2.5"
+                                                    value={ex.defaultWeight || ''}
+                                                    onChange={(e) => handleUpdateExercise(dayIndex, exIndex, 'defaultWeight', parseFloat(e.target.value) || 0)}
+                                                    className="bg-transparent w-full font-black text-white text-xs text-center focus:outline-none focus:text-gym-accent placeholder:text-gym-text-secondary/50"
+                                                />
+                                            </div>
+                                            <div className="bg-gym-dark/50 rounded p-1.5 border border-gym-border/30">
+                                                <label className="text-[8px] text-gym-text-secondary font-bold uppercase block mb-0.5">Descanso (s)</label>
+                                                <input
+                                                    type="number"
+                                                    placeholder="Auto"
+                                                    value={ex.restTime || ''}
+                                                    onChange={(e) => handleUpdateExercise(dayIndex, exIndex, 'restTime', parseInt(e.target.value) || 0)}
+                                                    className="bg-transparent w-full font-black text-white text-xs text-center focus:outline-none focus:text-gym-accent placeholder:text-gym-text-secondary/50"
                                                 />
                                             </div>
                                         </div>

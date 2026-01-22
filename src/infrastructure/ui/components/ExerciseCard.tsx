@@ -77,7 +77,11 @@ export const ExerciseCard = ({
       if (!previous[i] && current[i]) {
         const totalSets = exercise.sets;
         if (i < totalSets - 1) {
-          const restTime = getRestTime(exercise.reps);
+          // Use custom rest time if defined and valid, otherwise calculate from reps
+          const restTime = (exercise.restTime && exercise.restTime > 0)
+            ? exercise.restTime
+            : getRestTime(exercise.reps);
+
           const startTime = Date.now();
           timerStartTimeRef.current = startTime;
           timerDurationRef.current = restTime;

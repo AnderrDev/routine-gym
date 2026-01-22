@@ -18,7 +18,7 @@ export class NestApiRoutineRepository implements RoutineRepository {
             });
             const catalogExercises = exercisesResponse.ok ? await exercisesResponse.json() : [];
 
-            const createDto = {
+            const routineDto = {
                 name: routine.name || "Mi Rutina Semanal",
                 userId: user.id,
                 days: routine.days.map(day => ({
@@ -42,19 +42,28 @@ export class NestApiRoutineRepository implements RoutineRepository {
                             exerciseId: isLikelyId(exerciseId) ? exerciseId : "f47ac10b-58cc-4372-a567-0e02b2c3d479",
                             targetSets: ex.sets,
                             targetReps: ex.reps,
+                            restTime: ex.restTime ?? null,
+                            defaultWeight: ex.defaultWeight ?? null,
                             order: idx + 1
                         };
                     })
                 }))
             };
 
-            const response = await fetch(`${this.baseUrl}/routines`, {
-                method: 'POST',
+            // Determine if this is an update or create
+            const isUpdate = routine.id && routine.id.length > 0;
+            const url = isUpdate
+                ? `${this.baseUrl}/routines/${routine.id}`
+                : `${this.baseUrl}/routines`;
+            const method = isUpdate ? 'PATCH' : 'POST';
+
+            const response = await fetch(url, {
+                method: method,
                 headers: {
                     'Content-Type': 'application/json',
                     'Authorization': `Bearer ${token}`
                 },
-                body: JSON.stringify(createDto)
+                body: JSON.stringify(routineDto)
             });
 
             if (!response.ok) {
@@ -106,6 +115,8 @@ export class NestApiRoutineRepository implements RoutineRepository {
                                 name: re.exercise.name,
                                 sets: re.targetSets,
                                 reps: re.targetReps,
+                                restTime: re.restTime,
+                                defaultWeight: re.defaultWeight,
                                 isFinisher: re.exercise.name.includes('⭐'),
                             })),
                     })),
@@ -149,6 +160,8 @@ export class NestApiRoutineRepository implements RoutineRepository {
                     name: ex.name || 'Cargando...',
                     sets: ex.targetSets,
                     reps: ex.targetReps,
+                    restTime: ex.restTime,
+                    defaultWeight: ex.defaultWeight,
                     isFinisher: false
                 }))
             }))

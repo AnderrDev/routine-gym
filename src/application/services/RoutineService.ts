@@ -27,6 +27,34 @@ export class RoutineService {
     await this.repository.delete(routineId);
   }
 
+  async updateExerciseWeightInRoutine(
+    routine: WeeklyRoutine,
+    dayNumber: number,
+    exerciseIndex: number,
+    weight: number
+  ): Promise<WeeklyRoutine> {
+    // Create a deep copy of the routine
+    const updatedRoutine: WeeklyRoutine = JSON.parse(JSON.stringify(routine));
+
+    // Find the day
+    const day = updatedRoutine.days.find(d => d.dayNumber === dayNumber);
+    if (!day) {
+      throw new Error(`Day ${dayNumber} not found in routine`);
+    }
+
+    // Update the exercise weight
+    if (exerciseIndex >= 0 && exerciseIndex < day.exercises.length) {
+      day.exercises[exerciseIndex].defaultWeight = weight;
+    } else {
+      throw new Error(`Exercise index ${exerciseIndex} out of bounds`);
+    }
+
+    // Save the updated routine
+    await this.repository.save(updatedRoutine);
+
+    return updatedRoutine;
+  }
+
   getDayByNumber(routine: WeeklyRoutine, dayNumber: number) {
     return routine.days.find(day => day.dayNumber === dayNumber);
   }
@@ -307,11 +335,14 @@ export class RoutineService {
 
       if (weight !== undefined && weight !== null && weight !== previousWeight) {
         const weightHistory = existingExercise.weightHistory || [];
+        const targetReps = day?.exercises[exerciseIndex]?.reps;
         weightHistory.push({
           weight: weight,
           date: now,
           dayNumber: dayNumber,
-          completed: existingExercise.completed // Save completion status
+          completed: existingExercise.completed, // Save completion status
+          repsPerSet: existingExercise.repsPerSet?.filter(r => r !== undefined) as number[] | undefined,
+          targetReps: targetReps
         });
 
         dayTracking.exercises[existingIndex] = {
@@ -329,11 +360,14 @@ export class RoutineService {
       }
     } else {
       const exerciseRepsString = routine.days.find(d => d.dayNumber === dayNumber)?.exercises[exerciseIndex]?.reps || "0";
+      const targetReps = routine.days.find(d => d.dayNumber === dayNumber)?.exercises[exerciseIndex]?.reps;
       const weightHistory = weight !== undefined && weight !== null ? [{
         weight: weight,
         date: now,
         dayNumber: dayNumber,
-        completed: false
+        completed: false,
+        repsPerSet: undefined,
+        targetReps: targetReps
       }] : [];
 
       dayTracking.exercises.push({

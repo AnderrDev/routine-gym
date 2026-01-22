@@ -158,15 +158,19 @@ export const HomePage = () => {
   const handleWeightChange = async (dayNumber: number, exerciseIndex: number, weight: number | undefined) => {
     if (!routine || weight === undefined) return;
     try {
-      const updatedTracking = await routineService.updateExerciseWeight(
+      // Update weight in routine (persists permanently)
+      const updatedRoutine = await routineService.updateExerciseWeightInRoutine(
         routine,
-        tracking,
         dayNumber,
         exerciseIndex,
         weight
       );
-      // Forzar actualización del estado con una nueva referencia
-      setTracking({ ...updatedTracking });
+      // Update local routine state
+      setRoutine(updatedRoutine);
+
+      // Reload tracking to ensure consistency
+      const refreshedTracking = await routineService.loadTracking(updatedRoutine, currentDate);
+      setTracking(refreshedTracking);
     } catch (error) {
       console.error('Error al actualizar peso:', error);
     }

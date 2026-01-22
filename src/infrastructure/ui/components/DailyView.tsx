@@ -86,7 +86,8 @@ export const DailyView = ({
       <div className="space-y-3 mb-8">
         {day.exercises.map((exercise, index) => {
           const completed = routineService.isExerciseCompleted(tracking, day.dayNumber, index);
-          const weight = routineService.getExerciseWeight(tracking, day.dayNumber, index);
+          // Weight comes from routine, not tracking
+          const weight = exercise.defaultWeight;
           const completedSets = routineService.getCompletedSets(tracking, day.dayNumber, index, exercise.sets);
           const repsPerSet = routineService.getRepsPerSet(tracking, day.dayNumber, index);
 

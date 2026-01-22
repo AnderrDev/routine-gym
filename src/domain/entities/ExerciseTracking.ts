@@ -3,6 +3,8 @@ export interface WeightHistoryEntry {
   date: string; // ISO date string
   dayNumber: number;
   completed?: boolean;
+  repsPerSet?: number[]; // Actual reps achieved per set [12, 11, 10, 9]
+  targetReps?: string; // Target reps range "8-12"
 }
 
 export interface ExerciseTracking {
