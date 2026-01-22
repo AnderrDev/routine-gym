@@ -266,3 +266,4 @@ export const WeightStatsView = ({ stats, onClose }: WeightStatsViewProps) => {
   );
 };
 
+
