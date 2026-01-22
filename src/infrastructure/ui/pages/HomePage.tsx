@@ -194,7 +194,7 @@ export const HomePage = () => {
     setSelectedExerciseName('');
   };
 
-  const handleToggleSet = async (dayNumber: number, exerciseIndex: number, setIndex: number) => {
+  const handleToggleSet = async (dayNumber: number, exerciseIndex: number, setIndex: number, reps?: number) => {
     if (!routine) return;
     try {
       const selectedDay = routineService.getDayByNumber(routine, dayNumber);
@@ -209,7 +209,8 @@ export const HomePage = () => {
         dayNumber,
         exerciseIndex,
         setIndex,
-        exercise.sets
+        exercise.sets,
+        reps
       );
       // Forzar actualización del estado con una nueva referencia
       setTracking({ ...updatedTracking });

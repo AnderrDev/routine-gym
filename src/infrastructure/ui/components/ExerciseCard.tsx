@@ -4,77 +4,31 @@ import { MobileCard } from './MobileCard';
 import { Check, Clock, Info, BarChart2 } from 'lucide-react';
 import { clsx } from 'clsx';
 import { AnimatePresence, motion } from 'framer-motion';
+import { getRestTime, notifyTimerComplete, getTargetReps } from '../utils/timerUtils';
 
 interface ExerciseCardProps {
   exercise: Exercise;
-  index: number;
   completed?: boolean;
   weight?: number;
+  suggestedWeight?: { weight: number; reason: 'increase' | 'maintain' | 'decrease' | 'new' } | null;
   completedSets?: boolean[];
+  repsPerSet?: (number | undefined)[];
   onToggleComplete?: () => void;
   onWeightChange?: (weight: number | undefined) => void;
   onShowInfo?: () => void;
   onShowStats?: () => void;
-  onToggleSet?: (setIndex: number) => void;
+  onToggleSet?: (setIndex: number, reps?: number) => void;
 }
 
-// Calcular tiempo de recuperación basado en las reps
-const getRestTime = (reps: string): number => {
-  // Extraer números del string de reps (ej: "6-8" -> 6, "12-15" -> 12)
-  const match = reps.match(/\d+/);
-  const repCount = match ? parseInt(match[0]) : 10;
 
-  if (repCount <= 8) {
-    return 90; // Ejercicios pesados: 90 segundos
-  } else if (repCount <= 12) {
-    return 60; // Ejercicios moderados: 60 segundos
-  } else {
-    return 45; // Ejercicios ligeros: 45 segundos
-  }
-};
-
-// Función para notificar cuando el timer termine
-const notifyTimerComplete = (exerciseName: string, setIndex: number) => {
-  if ('vibrate' in navigator) {
-    navigator.vibrate([200, 100, 200, 100, 200]);
-  }
-
-  try {
-    const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
-    const oscillator = audioContext.createOscillator();
-    const gainNode = audioContext.createGain();
-
-    oscillator.connect(gainNode);
-    gainNode.connect(audioContext.destination);
-
-    oscillator.frequency.value = 800;
-    oscillator.type = 'sine';
-
-    gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
-    gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.5);
-
-    oscillator.start(audioContext.currentTime);
-    oscillator.stop(audioContext.currentTime + 0.5);
-  } catch (error) {
-    console.log('Audio no disponible');
-  }
-
-  if ('Notification' in window && Notification.permission === 'granted') {
-    new Notification('¡Descanso completado!', {
-      body: `${exerciseName} - Serie ${setIndex + 1}`,
-      icon: '/favicon.ico',
-      tag: 'rest-timer',
-      requireInteraction: false,
-    });
-  }
-};
 
 export const ExerciseCard = ({
   exercise,
-  index,
   completed = false,
   weight,
+  suggestedWeight,
   completedSets,
+  repsPerSet,
   onToggleComplete,
   onWeightChange,
   onShowInfo,
@@ -84,6 +38,10 @@ export const ExerciseCard = ({
   const [isEditingWeight, setIsEditingWeight] = useState(false);
   const [weightInput, setWeightInput] = useState(weight?.toString() || '');
   const [activeTimer, setActiveTimer] = useState<{ setIndex: number; timeLeft: number } | null>(null);
+
+  // State for Rep Input Modal
+  const [activeSetModal, setActiveSetModal] = useState<{ setIndex: number; currentReps: number } | null>(null);
+
   const timerIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const timerStartTimeRef = useRef<number | null>(null);
   const timerDurationRef = useRef<number | null>(null);
@@ -211,6 +169,35 @@ export const ExerciseCard = ({
     }
   };
 
+  // Set Click Handler
+  const handleSetClick = (setIndex: number) => {
+    if (!onToggleSet) return;
+
+    // If set is already completed, just toggle it off directly (or allow editing reps?)
+    // Let's allow editing reps on completed sets too, but simpler flow for now:
+    // Click -> Open Modal with current reps or target reps
+
+    const isCompleted = completedSets?.[setIndex] || false;
+    const recordedReps = repsPerSet?.[setIndex];
+    const targetReps = getTargetReps(exercise.reps);
+
+    // If completing (was false), defaulting to target reps
+    // If editing (was true), defaulting to recorded or target
+    const initialReps = isCompleted && recordedReps ? recordedReps : targetReps;
+
+    setActiveSetModal({
+      setIndex,
+      currentReps: initialReps
+    });
+  };
+
+  const confirmSetReps = () => {
+    if (activeSetModal && onToggleSet) {
+      onToggleSet(activeSetModal.setIndex, activeSetModal.currentReps);
+      setActiveSetModal(null);
+    }
+  };
+
   return (
     <MobileCard
       className={clsx(
@@ -280,6 +267,13 @@ export const ExerciseCard = ({
                 )}
               </div>
             )}
+
+            {suggestedWeight && !weight && (
+              <div className="flex items-center gap-1 text-[10px] bg-gym-card border border-gym-accent/30 text-gym-accent px-1.5 py-0.5 rounded animate-in fade-in zoom-in ml-1">
+                <span>Sugerido: {suggestedWeight.weight}kg</span>
+                {suggestedWeight.reason === 'increase' && <span className="text-xs">↑</span>}
+              </div>
+            )}
           </div>
 
           {/* Set Bubbles */}
@@ -287,10 +281,12 @@ export const ExerciseCard = ({
             <div className="flex flex-wrap gap-1.5 mt-2">
               {Array.from({ length: exercise.sets }, (_, i) => {
                 const isSetCompleted = completedSets?.[i] || false;
+                const loggedReps = repsPerSet?.[i];
+
                 return (
                   <button
                     key={i}
-                    onClick={(e) => { e.stopPropagation(); onToggleSet(i); }}
+                    onClick={(e) => { e.stopPropagation(); handleSetClick(i); }}
                     className={clsx(
                       "w-7 h-7 rounded-md text-[10px] font-bold flex items-center justify-center transition-all duration-200 border",
                       isSetCompleted
@@ -298,7 +294,7 @@ export const ExerciseCard = ({
                         : "bg-gym-dark/50 text-gym-text-secondary border-gym-border hover:border-gym-accent/50"
                     )}
                   >
-                    {i + 1}
+                    {loggedReps ? loggedReps : (i + 1)}
                   </button>
                 );
               })}
@@ -334,6 +330,42 @@ export const ExerciseCard = ({
               </button>
             </div>
           </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Reps Input Modal Overlay */}
+      <AnimatePresence>
+        {activeSetModal && (
+          <div className="absolute inset-0 bg-gym-card/95 backdrop-blur-sm z-20 flex items-center justify-center p-4 animate-in fade-in duration-200" onClick={(e) => { e.stopPropagation(); setActiveSetModal(null); }}>
+            <div className="w-full max-w-[200px] bg-gym-dark border border-gym-border rounded-xl p-4 shadow-2xl space-y-3" onClick={(e) => e.stopPropagation()}>
+              <p className="text-xs text-center text-gym-text-secondary uppercase font-bold tracking-wider">
+                Reps Serie {activeSetModal.setIndex + 1}
+              </p>
+              <div className="flex items-center justify-center gap-3">
+                <button
+                  onClick={() => setActiveSetModal(prev => prev ? { ...prev, currentReps: Math.max(0, prev.currentReps - 1) } : null)}
+                  className="w-8 h-8 rounded-full bg-gym-card border border-gym-border flex items-center justify-center text-white active:scale-90"
+                >
+                  -
+                </button>
+                <span className="text-2xl font-black text-gym-accent w-12 text-center tabular-nums">
+                  {activeSetModal.currentReps}
+                </span>
+                <button
+                  onClick={() => setActiveSetModal(prev => prev ? { ...prev, currentReps: prev.currentReps + 1 } : null)}
+                  className="w-8 h-8 rounded-full bg-gym-card border border-gym-border flex items-center justify-center text-white active:scale-90"
+                >
+                  +
+                </button>
+              </div>
+              <button
+                onClick={confirmSetReps}
+                className="w-full bg-gym-accent text-black font-bold py-2 rounded-lg text-xs uppercase tracking-wide active:scale-95 transition-transform"
+              >
+                Confirmar
+              </button>
+            </div>
+          </div>
         )}
       </AnimatePresence>
 

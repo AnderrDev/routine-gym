@@ -311,6 +311,7 @@ export class RoutineService {
           weight: weight,
           date: now,
           dayNumber: dayNumber,
+          completed: existingExercise.completed // Save completion status
         });
 
         dayTracking.exercises[existingIndex] = {
@@ -332,6 +333,7 @@ export class RoutineService {
         weight: weight,
         date: now,
         dayNumber: dayNumber,
+        completed: false
       }] : [];
 
       dayTracking.exercises.push({
@@ -381,16 +383,17 @@ export class RoutineService {
 
   async toggleSet(
     routine: WeeklyRoutine,
-    currentTracking: RoutineTracking | null,
+    tracking: RoutineTracking | null,
     dayNumber: number,
     exerciseIndex: number,
     setIndex: number,
-    totalSets: number
+    totalSets: number,
+    reps?: number
   ): Promise<RoutineTracking> {
-    const baseTracking = currentTracking || this.initializeTracking(routine);
-    const tracking: RoutineTracking = JSON.parse(JSON.stringify(baseTracking));
+    const currentTracking: RoutineTracking = tracking ? JSON.parse(JSON.stringify(tracking)) : this.initializeTracking(routine);
 
-    let dayTracking = tracking.days.find(d => d.dayNumber === dayNumber);
+    // Buscar o crear tracking del día
+    let dayTracking = currentTracking.days.find(d => d.dayNumber === dayNumber);
     const day = routine.days.find(d => d.dayNumber === dayNumber);
 
     if (!dayTracking) {
@@ -399,60 +402,74 @@ export class RoutineService {
         dayNumber,
         exercises: [],
       };
-      tracking.days.push(dayTracking);
+      currentTracking.days.push(dayTracking);
     } else if (!dayTracking.id) {
       dayTracking.id = day?.id;
     }
 
-    const existingIndex = dayTracking.exercises.findIndex(
-      e => e.exerciseIndex === exerciseIndex
-    );
-
-    let exerciseTracking: ExerciseTracking;
+    // Buscar o crear tracking ejercicio
+    let exerciseTracking = dayTracking.exercises.find((e: any) => e.exerciseIndex === exerciseIndex);
     const exerciseId = day?.exercises[exerciseIndex]?.id;
 
-    if (existingIndex >= 0) {
-      exerciseTracking = {
-        ...dayTracking.exercises[existingIndex],
-        id: dayTracking.exercises[existingIndex].id || exerciseId
-      };
-    } else {
+    if (!exerciseTracking) {
       exerciseTracking = {
         id: exerciseId,
-        dayNumber,
         exerciseIndex,
+        dayNumber,
         completed: false,
-        completedSets: new Array(totalSets).fill(false),
+        completedSets: [],
+        repsPerSet: [],
         reps: this.parseReps(day?.exercises[exerciseIndex]?.reps || "0"),
       };
+      dayTracking.exercises.push(exerciseTracking);
+    } else {
+      // Ensure ID is set if it was missing
+      exerciseTracking.id = exerciseTracking.id || exerciseId;
     }
 
+    // Inicializar arrays si no existen y asegurar tamaño mínimo
     if (!exerciseTracking.completedSets) {
-      exerciseTracking.completedSets = new Array(totalSets).fill(false);
+      exerciseTracking.completedSets = [];
     }
-
     while (exerciseTracking.completedSets.length < totalSets) {
       exerciseTracking.completedSets.push(false);
     }
 
-    exerciseTracking.completedSets[setIndex] = !exerciseTracking.completedSets[setIndex];
+    if (!exerciseTracking.repsPerSet) {
+      exerciseTracking.repsPerSet = [];
+    }
+    while (exerciseTracking.repsPerSet.length < totalSets) {
+      exerciseTracking.repsPerSet.push(undefined);
+    }
 
+    // Lógica principal
+    const isCurrentlyCompleted = exerciseTracking.completedSets[setIndex] || false;
+
+    if (reps !== undefined) {
+      // Si enviamos reps, es para completar/actualizar
+      exerciseTracking.completedSets[setIndex] = true;
+      exerciseTracking.repsPerSet[setIndex] = reps;
+    } else {
+      // Comportamiento "toggle" clásico (si no hay reps, asumimos toggle simple)
+      // Pero si ya estaba true, lo pasamos a false y borramos reps
+      if (isCurrentlyCompleted) {
+        exerciseTracking.completedSets[setIndex] = false;
+        exerciseTracking.repsPerSet[setIndex] = undefined;
+      } else {
+        // Si estaba false y no enviamos reps... no deberíamos poder completar sin reps ahora,
+        // pero por compatibilidad o si se llama sin reps, lo marcamos como completado (quizás con default?)
+        // Dejaremos que UI maneje esto enviando reps. Si viene sin reps, toggle simple (sin guardar reps).
+        exerciseTracking.completedSets[setIndex] = true;
+      }
+    }
+
+    // Actualizar estado general del ejercicio
     const allSetsCompleted = exerciseTracking.completedSets.slice(0, totalSets).every(set => set === true);
     exerciseTracking.completed = allSetsCompleted;
-    if (allSetsCompleted && !exerciseTracking.completedAt) {
-      exerciseTracking.completedAt = new Date().toISOString();
-    } else if (!allSetsCompleted) {
-      exerciseTracking.completedAt = undefined;
-    }
 
-    if (existingIndex >= 0) {
-      dayTracking.exercises[existingIndex] = exerciseTracking;
-    } else {
-      dayTracking.exercises.push(exerciseTracking);
-    }
 
-    await this.saveTracking(tracking, dayTracking?.id || day?.id);
-    return tracking;
+    await this.saveTracking(currentTracking, dayTracking?.id || day?.id);
+    return currentTracking;
   }
 
   getSetsProgress(
@@ -464,6 +481,14 @@ export class RoutineService {
     const completedSets = this.getCompletedSets(tracking, dayNumber, exerciseIndex, totalSets);
     const completed = completedSets.filter(set => set === true).length;
     return { completed, total: totalSets };
+  }
+
+  getRepsPerSet(tracking: RoutineTracking | null, dayNumber: number, exerciseIndex: number): (number | undefined)[] {
+    if (!tracking) return [];
+    const day = tracking.days.find(d => d.dayNumber === dayNumber);
+    if (!day) return [];
+    const exercise = day.exercises.find(e => e.exerciseIndex === exerciseIndex);
+    return exercise?.repsPerSet || [];
   }
 
   // Utilidad para extraer un número de una cadena de reps (ej: "12-15" -> 12)

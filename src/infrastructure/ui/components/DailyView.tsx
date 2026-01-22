@@ -4,6 +4,9 @@ import { WeeklyRoutine } from '../../../domain/entities/WeeklyRoutine';
 import { RoutineTracking } from '../../../domain/entities/ExerciseTracking';
 import { RoutineService } from '../../../application/services/RoutineService';
 
+import { WeightSuggestionService } from '../../../application/services/WeightSuggestionService';
+import { WeightStatsService } from '../../../application/services/WeightStatsService';
+
 interface DailyViewProps {
   day: WorkoutDay;
   routine: WeeklyRoutine;
@@ -15,7 +18,7 @@ interface DailyViewProps {
   onWeightChange: (dayNumber: number, exerciseIndex: number, weight: number | undefined) => void;
   onShowExerciseInfo: (exerciseName: string) => void;
   onShowExerciseStats: (exerciseName: string) => void;
-  onToggleSet: (dayNumber: number, exerciseIndex: number, setIndex: number) => void;
+  onToggleSet: (dayNumber: number, exerciseIndex: number, setIndex: number, reps?: number) => void;
 }
 
 export const DailyView = ({
@@ -31,6 +34,8 @@ export const DailyView = ({
   onShowExerciseStats,
   onToggleSet
 }: DailyViewProps) => {
+  const weightStatsService = new WeightStatsService();
+  const weightSuggestionService = new WeightSuggestionService();
 
 
 
@@ -83,14 +88,21 @@ export const DailyView = ({
           const completed = routineService.isExerciseCompleted(tracking, day.dayNumber, index);
           const weight = routineService.getExerciseWeight(tracking, day.dayNumber, index);
           const completedSets = routineService.getCompletedSets(tracking, day.dayNumber, index, exercise.sets);
+          const repsPerSet = routineService.getRepsPerSet(tracking, day.dayNumber, index);
+
+          // Calculate suggestion
+          const stats = weightStatsService.getExerciseStats(routine, tracking, exercise.name);
+          const suggestion = stats ? weightSuggestionService.suggestWeight(stats.entries) : null;
+
           return (
             <ExerciseCard
               key={`${day.dayNumber}-${index}-${exercise.name}`}
               exercise={exercise}
-              index={index}
               completed={completed}
               weight={weight}
+              suggestedWeight={suggestion}
               completedSets={completedSets}
+              repsPerSet={repsPerSet}
               onToggleComplete={() => {
                 onToggleExercise(day.dayNumber, index);
               }}
@@ -103,8 +115,8 @@ export const DailyView = ({
               onShowStats={() => {
                 onShowExerciseStats(exercise.name);
               }}
-              onToggleSet={(setIndex) => {
-                onToggleSet(day.dayNumber, index, setIndex);
+              onToggleSet={(setIndex, reps) => {
+                onToggleSet(day.dayNumber, index, setIndex, reps);
               }}
             />
           );
