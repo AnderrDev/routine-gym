@@ -6,21 +6,33 @@ export class NestApiTrackingRepository implements TrackingRepository {
     private baseUrl = 'http://localhost:3000';
     private authService = new AuthService();
 
-    async save(tracking: RoutineTracking): Promise<void> {
+    async save(tracking: RoutineTracking, modifiedDayId?: string): Promise<void> {
         try {
             const user = this.authService.getCurrentUser();
             if (!user) throw new Error('No user authenticated');
 
-            // Persistencia local para "continuar sesión" tras recarga
-            localStorage.setItem(`tracking_${user.id}`, JSON.stringify(tracking));
+            // Si nos dicen qué día se modificó, usamos ese. Si no, buscamos el primero activo.
+            let activeDay;
+            if (modifiedDayId) {
+                activeDay = tracking.days.find(d => d.id === modifiedDayId);
+            } else {
+                activeDay = tracking.days.find(d => d.exercises.some(e => e.completedSets?.some(s => s === true)));
+            }
 
-            // Encontrar el día activo con ejercicios completados para persistencia en API
-            const activeDay = tracking.days.find(d => d.exercises.some(e => e.completed));
-            if (!activeDay || !activeDay.id) return;
+            if (!activeDay) {
+                console.log('Sync: No active day found to sync.');
+                return;
+            }
+
+            if (!activeDay.id) {
+                console.warn('Sync: Active day found but missing ID.');
+                return;
+            }
 
             const setLogs: any[] = [];
             activeDay.exercises.forEach(exercise => {
-                if (exercise.completed && exercise.completedSets && exercise.id) {
+                // Sincronizar series si el ejercicio tiene sets marcados e ID de base de datos
+                if (exercise.completedSets && exercise.id) {
                     exercise.completedSets.forEach((isCompleted, index) => {
                         if (isCompleted) {
                             setLogs.push({
@@ -32,10 +44,17 @@ export class NestApiTrackingRepository implements TrackingRepository {
                             });
                         }
                     });
+                } else if (exercise.completedSets?.some(s => s === true)) {
+                    console.warn(`Sync: Exercise at index ${exercise.exerciseIndex} has completed sets but missing ID.`);
                 }
             });
 
-            if (setLogs.length === 0) return;
+            if (setLogs.length === 0) {
+                console.log('Sync: No sets to upload for current exercises.');
+                return;
+            }
+
+            console.log(`Sync: Uploading ${setLogs.length} sets to API...`);
 
             const response = await fetch(`${this.baseUrl}/tracking`, {
                 method: 'POST',
@@ -51,26 +70,159 @@ export class NestApiTrackingRepository implements TrackingRepository {
             });
 
             if (!response.ok) {
-                console.error('Failed to save tracking:', await response.text());
+                const errorText = await response.text();
+                console.error('Failed to sync tracking with API:', errorText);
+            } else {
+                console.log('Sync: Tracking successfully updated in API.');
             }
         } catch (error) {
             console.error('Error saving tracking to API:', error);
         }
     }
 
-    async load(): Promise<RoutineTracking | null> {
+    async load(date?: Date): Promise<RoutineTracking | null> {
         try {
             const user = this.authService.getCurrentUser();
-            if (!user) return null;
+            const token = this.authService.getToken();
+            if (!user || !token) return null;
 
-            const saved = localStorage.getItem(`tracking_${user.id}`);
-            if (saved) {
-                return JSON.parse(saved);
+            // Obtener el historial completo
+            const response = await fetch(`${this.baseUrl}/tracking/user/${user.id}`, {
+                headers: {
+                    'Authorization': `Bearer ${token}`
+                }
+            });
+
+            if (!response.ok) return null;
+
+            const history = await response.json();
+            if (!history || history.length === 0) return null;
+
+            // Calcular el rango de la semana seleccionada
+            const referenceDate = date ? new Date(date) : new Date();
+
+            // Ajustar al lunes de la semana actual/seleccionada
+            const day = referenceDate.getDay();
+            const diff = referenceDate.getDate() - day + (day === 0 ? -6 : 1); // ajustar cuando es domingo
+
+            const startOfWeek = new Date(referenceDate);
+            startOfWeek.setDate(diff);
+            startOfWeek.setHours(0, 0, 0, 0);
+
+            const endOfWeek = new Date(startOfWeek);
+            endOfWeek.setDate(startOfWeek.getDate() + 6);
+            endOfWeek.setHours(23, 59, 59, 999);
+
+            console.log(`Sync: Loading tracking for week: ${startOfWeek.toISOString()} - ${endOfWeek.toISOString()}`);
+
+            const recentSessions = history.filter((session: any) => {
+                const sessionDate = new Date(session.date);
+                return sessionDate >= startOfWeek && sessionDate <= endOfWeek;
+            });
+
+            if (recentSessions.length === 0) {
+                console.log('Sync: No sessions found for this week.');
+                // Retornamos null para que la UI muestre la rutina vacía (sin tracking)
+                return null;
             }
-            return null;
+
+            console.log(`Sync: Found ${recentSessions.length} sessions in the last 7 days.`);
+
+            // Agrupar por workoutDayId, manteniendo solo la más reciente para cada día
+            const latestSessionsByDay: Record<string, any> = {};
+            recentSessions.forEach((session: any) => {
+                const dayId = session.workoutDayId;
+                if (!dayId) return;
+
+                // Si no tenemos sesión para este día o la actual es más reciente, la guardamos
+                if (!latestSessionsByDay[dayId] || new Date(session.date) > new Date(latestSessionsByDay[dayId].date)) {
+                    latestSessionsByDay[dayId] = session;
+                }
+            });
+
+            // Construir el objeto RoutineTracking con todos los días encontrados
+            const dayTrackings: any[] = [];
+
+            Object.values(latestSessionsByDay).forEach((session: any) => {
+                // Agrupar SetLogs por ejercicio
+                const logsByExercise: Record<string, any[]> = {};
+                session.setLogs.forEach((log: any) => {
+                    const exerciseId = log.exerciseId;
+                    if (!logsByExercise[exerciseId]) {
+                        logsByExercise[exerciseId] = [];
+                    }
+                    logsByExercise[exerciseId].push(log);
+                });
+
+                const exercises: any[] = [];
+
+                // Reconstruir ExerciseTracking para la sesión
+                Object.entries(logsByExercise).forEach(([exerciseId, logs]) => {
+                    const completedSets: boolean[] = [];
+                    let maxSetIndex = 0;
+
+                    logs.forEach(log => {
+                        const setIndex = log.setNumber - 1;
+                        if (setIndex >= 0) {
+                            completedSets[setIndex] = true;
+                            if (log.setNumber > maxSetIndex) maxSetIndex = log.setNumber;
+                        }
+                    });
+
+                    // Rellenar huecos
+                    for (let i = 0; i < maxSetIndex; i++) {
+                        if (completedSets[i] === undefined) completedSets[i] = false;
+                    }
+
+                    exercises.push({
+                        id: exerciseId,
+                        exerciseIndex: 0, // Se hidratará en RoutineService
+                        dayNumber: session.workoutDay?.order || 1,
+                        completed: false, // Se recalcula en RoutineService
+                        completedSets: completedSets,
+                        weight: logs[0]?.weight || 0,
+                        reps: logs[0]?.reps || 0
+                    });
+                });
+
+                dayTrackings.push({
+                    id: session.workoutDayId,
+                    dayNumber: session.workoutDay?.order || 1,
+                    exercises: exercises
+                });
+            });
+
+            const tracking: RoutineTracking = {
+                days: dayTrackings
+            };
+
+            console.log(`Sync: Restored tracking for ${dayTrackings.length} distinct days.`);
+            return tracking;
+
         } catch (error) {
-            console.error('Error loading tracking from local storage:', error);
+            console.error('Error restoring session from API:', error);
             return null;
+        }
+    }
+
+    async loadHistory(): Promise<any[]> {
+        try {
+            const user = this.authService.getCurrentUser();
+            const token = this.authService.getToken();
+            if (!user || !token) return [];
+
+            const response = await fetch(`${this.baseUrl}/tracking/user/${user.id}`, {
+                headers: {
+                    'Authorization': `Bearer ${token}`
+                }
+            });
+
+            if (!response.ok) return [];
+
+            return await response.json();
+        } catch (error) {
+            console.error('Error loading history from API:', error);
+            return [];
         }
     }
 }

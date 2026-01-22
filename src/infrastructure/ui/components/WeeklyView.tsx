@@ -14,27 +14,24 @@ export const WeeklyView = ({ routine, tracking, onDayClick, routineService }: We
   const currentDayNumber = routineService.getCurrentDayNumber();
 
   return (
-    <div className="w-full max-w-4xl mx-auto px-3 sm:px-4 pb-6 pt-4">
-      <div className="mb-5 sm:mb-6 text-center">
-        <h1 className="text-2xl sm:text-3xl font-bold text-gym-text mb-1 sm:mb-2">
-          Rutina Semanal
-        </h1>
+    <div className="grid grid-cols-1 gap-3">
+      <div className="mb-2">
+        <h2 className="text-xl font-bold text-white mb-1">Tu Semana</h2>
+        <p className="text-xs text-gym-text-secondary">Selecciona un día para ver los detalles</p>
       </div>
-      
-      <div className="grid grid-cols-1 gap-3 sm:gap-4">
-        {routine.days.map((day) => {
-          const progress = routineService.getDayProgress(routine, tracking, day.dayNumber);
-          return (
-            <DayCard
-              key={day.dayNumber}
-              day={day}
-              isCurrentDay={day.dayNumber === currentDayNumber}
-              onClick={() => onDayClick(day.dayNumber)}
-              progress={progress}
-            />
-          );
-        })}
-      </div>
+
+      {routine.days.map((day) => {
+        const progress = routineService.getDayProgress(routine, tracking, day.dayNumber);
+        return (
+          <DayCard
+            key={day.dayNumber}
+            day={day}
+            isCurrentDay={day.dayNumber === currentDayNumber}
+            onClick={() => onDayClick(day.dayNumber)}
+            progress={progress}
+          />
+        );
+      })}
     </div>
   );
 };

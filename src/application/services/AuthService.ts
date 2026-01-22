@@ -5,6 +5,9 @@ export interface AuthUser {
     age?: number;
     height?: number;
     weight?: number;
+    goal?: string;
+    experienceLevel?: string;
+    trainingMonths?: number;
 }
 
 export interface AuthResponse {

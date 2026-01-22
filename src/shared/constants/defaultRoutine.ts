@@ -1,6 +1,8 @@
 import { WeeklyRoutine } from '../../domain/entities/WeeklyRoutine';
 
 export const defaultRoutine: WeeklyRoutine = {
+  name: 'Rutina de 7 Días - Definición y Masa Muscular',
+  description: 'Enfoque en Push/Pull/Legs y metabólico para maximizar el desarrollo muscular.',
   days: [
     {
       dayNumber: 1,

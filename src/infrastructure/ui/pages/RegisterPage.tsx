@@ -11,7 +11,7 @@ const registerSchema = z.object({
     name: z.string().min(2, 'El nombre es obligatorio'),
     age: z.string().transform((v) => parseInt(v, 10)).pipe(z.number().min(10, 'Edad inválida').max(100, 'Edad inválida')),
     height: z.string().transform((v) => parseFloat(v)).pipe(z.number().min(50, 'Altura inválida').max(250, 'Altura inválida')),
-    weight: z.string().transform((v) => parseFloat(v)).pipe(z.number().min(20, 'Peso inválido').max(300, 'Peso inválida')),
+    weight: z.string().transform((v) => parseFloat(v)).pipe(z.number().min(20, 'Peso inválido').max(300, 'Peso inválida')).optional(),
 });
 
 type RegisterFormData = z.infer<typeof registerSchema>;
@@ -152,7 +152,7 @@ export const RegisterPage = () => {
                                 {errors.height && <span className="text-[10px] text-red-500">{errors.height.message as string}</span>}
                             </div>
                             <div className="space-y-1.5">
-                                <label className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider ml-1">Peso</label>
+                                <label className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider ml-1">Peso (kg)</label>
                                 <input
                                     {...register('weight')}
                                     type="number"
@@ -194,7 +194,7 @@ export const RegisterPage = () => {
                 <div className="mt-12 text-center text-slate-700 text-[11px] font-medium tracking-wide">
                     GYM ROUTINE PRO &bull; SISTEMA DE GESTIÓN DE ENTRENAMIENTO
                 </div>
-            </div>
-        </div>
+            </div >
+        </div >
     );
 };

@@ -1,3 +1,6 @@
+import { MobileCard } from './MobileCard';
+import { ChevronRight, CheckCircle2 } from 'lucide-react';
+import { clsx } from 'clsx';
 import { WorkoutDay } from '../../../domain/entities/WorkoutDay';
 
 interface DayCardProps {
@@ -8,54 +11,74 @@ interface DayCardProps {
 }
 
 export const DayCard = ({ day, isCurrentDay, onClick, progress }: DayCardProps) => {
+  const isCompleted = progress && progress.percentage === 100;
+
   return (
-    <button
+    <MobileCard
       onClick={onClick}
-      className={`
-        w-full p-3 sm:p-4 rounded-lg border transition-all duration-300 text-left
-        active:scale-[0.98] touch-manipulation
-        min-h-[100px] sm:min-h-[120px]
-        ${isCurrentDay
-          ? 'bg-gradient-to-br from-gym-accent/30 to-gym-accent-secondary/20 border-gym-accent shadow-lg shadow-gym-accent/20'
-          : 'bg-gym-card border-gym-border hover:border-gym-accent/50 hover:bg-gym-card/80'
-        }
-      `}
+      className={clsx(
+        "relative overflow-hidden transition-all duration-300",
+        isCurrentDay ? "border-gym-accent/50 bg-gym-accent/5" : "hover:border-gym-border/80"
+      )}
     >
-      <div className="flex items-center justify-between mb-2">
-        <h3 className={`font-bold text-base sm:text-lg ${isCurrentDay ? 'text-gym-accent' : 'text-gym-text'}`}>
-          {day.name}
-        </h3>
-        <div className="flex items-center gap-2">
-          {progress && progress.total > 0 && (
-            <span className="text-xs font-medium text-gym-text-secondary">
-              {progress.completed}/{progress.total}
-            </span>
-          )}
-          {isCurrentDay && (
-            <span className="px-2 py-1 text-xs font-bold bg-gym-accent text-white rounded-full animate-pulse whitespace-nowrap">
-              HOY
-            </span>
+      {isCurrentDay && (
+        <div className="absolute top-0 right-0 px-2 py-0.5 bg-gym-accent text-white text-[9px] font-bold rounded-bl-lg z-10">
+          HOY
+        </div>
+      )}
+
+      <div className="flex items-center gap-3">
+        {/* Status indicator / Icon */}
+        <div className={clsx(
+          "w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border",
+          isCompleted
+            ? "bg-gym-accent text-white border-gym-accent"
+            : isCurrentDay
+              ? "bg-gym-accent/20 text-gym-accent border-gym-accent/30"
+              : "bg-gym-dark/50 text-gym-text-secondary border-gym-border"
+        )}>
+          {isCompleted ? (
+            <CheckCircle2 className="w-5 h-5" />
+          ) : (
+            <span className="text-base font-black">{day.dayNumber}</span>
           )}
         </div>
-      </div>
-      <p className="text-xs sm:text-sm text-gym-text-secondary mb-2 sm:mb-3 line-clamp-2">
-        {day.focus}
-      </p>
-      <div className="space-y-2">
-        <div className="flex items-center gap-2 text-xs text-gym-text-secondary">
-          <span className="font-medium text-gym-text">{day.exercises.length}</span>
-          <span>ejercicios</span>
-        </div>
-        {progress && progress.total > 0 && (
-          <div className="w-full bg-gym-border rounded-full h-1.5 sm:h-2 overflow-hidden">
-            <div
-              className="h-full bg-gradient-to-r from-gym-accent to-gym-accent-secondary transition-all duration-500"
-              style={{ width: `${progress.percentage}%` }}
-            />
+
+        <div className="flex-1 min-w-0 py-0.5">
+          <div className="flex justify-between items-start">
+            <h3 className={clsx(
+              "font-bold text-sm truncate pr-2",
+              isCurrentDay ? "text-white" : "text-gym-text"
+            )}>
+              {day.name}
+            </h3>
           </div>
-        )}
+          <p className="text-[10px] text-gym-text-secondary truncate mt-0.5">
+            {day.focus}
+          </p>
+
+          <div className="flex items-center gap-2 mt-1.5 text-[9px] text-gym-text-secondary font-medium uppercase tracking-wider">
+            <span>{day.exercises.length} Ejercicios</span>
+            {progress && progress.total > 0 && (
+              <span className={isCompleted ? "text-gym-accent" : ""}>
+                {progress.completed}/{progress.total} Completado
+              </span>
+            )}
+          </div>
+        </div>
+
+        <ChevronRight className="w-4 h-4 text-gym-border shrink-0" />
       </div>
-    </button>
+
+      {/* Progress Bar Background */}
+      {progress && progress.total > 0 && (
+        <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-gym-dark/30">
+          <div
+            className="h-full bg-gym-accent transition-all duration-500"
+            style={{ width: `${progress.percentage}%` }}
+          />
+        </div>
+      )}
+    </MobileCard>
   );
 };
-
