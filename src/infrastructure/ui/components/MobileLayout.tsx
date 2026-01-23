@@ -14,7 +14,7 @@ export const MobileLayout: React.FC<MobileLayoutProps> = ({
     className = ""
 }) => {
     return (
-        <div className={`h-screen w-full bg-gym-dark text-white relative overflow-hidden flex flex-col ${className}`}>
+        <div className={`min-h-screen h-dvh w-full bg-gym-dark text-white relative overflow-hidden flex flex-col ${className}`}>
             {/* Background elements minimalistas */}
             <div className="fixed top-[-10%] right-[-10%] w-[50%] h-[50%] bg-gym-accent/5 rounded-full blur-[100px] pointer-events-none" />
             <div className="fixed bottom-[-10%] left-[-10%] w-[50%] h-[50%] bg-blue-500/5 rounded-full blur-[100px] pointer-events-none" />
@@ -24,7 +24,7 @@ export const MobileLayout: React.FC<MobileLayoutProps> = ({
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -10 }}
                 transition={{ duration: 0.3 }}
-                className="flex-1 w-full max-w-md mx-auto px-4 pt-4 pb-32 overflow-y-auto scrollbar-hide"
+                className="flex-1 w-full max-w-md mx-auto px-4 pt-4 pb-[calc(8rem+env(safe-area-inset-bottom))] overflow-y-auto scrollbar-hide"
             >
                 {children}
             </motion.main>
