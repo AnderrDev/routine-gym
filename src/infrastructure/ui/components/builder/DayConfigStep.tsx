@@ -1,7 +1,6 @@
 import { WeeklyRoutine } from '../../../../domain/entities/WeeklyRoutine';
 import { WorkoutDay } from '../../../../domain/entities/WorkoutDay';
-import { Trash2, Plus, GripVertical } from 'lucide-react';
-import { clsx } from 'clsx';
+import { Trash2, Plus } from 'lucide-react';
 
 interface DayConfigStepProps {
     routine: WeeklyRoutine;
@@ -59,7 +58,7 @@ export const DayConfigStep = ({ routine, onChange }: DayConfigStepProps) => {
                                     <label className="text-[9px] text-gym-text-secondary font-bold uppercase tracking-wider">Nombre del Día</label>
                                     <input
                                         value={day.name}
-                                        onChange={(e) => handleUpdateDay(day.id, { name: e.target.value })}
+                                        onChange={(e) => day.id && handleUpdateDay(day.id, { name: e.target.value })}
                                         className="bg-transparent border-b border-gym-border/50 py-0.5 text-white font-bold text-base focus:outline-none focus:border-gym-accent w-full placeholder:text-gray-700"
                                         placeholder="Ej: Pecho y Tríceps"
                                     />
@@ -68,7 +67,7 @@ export const DayConfigStep = ({ routine, onChange }: DayConfigStepProps) => {
                                     <label className="text-[9px] text-gym-text-secondary font-bold uppercase tracking-wider">Enfoque (Opcional)</label>
                                     <input
                                         value={day.focus}
-                                        onChange={(e) => handleUpdateDay(day.id, { focus: e.target.value })}
+                                        onChange={(e) => day.id && handleUpdateDay(day.id, { focus: e.target.value })}
                                         className="bg-transparent border-b border-gym-border/30 py-0.5 text-gym-text-secondary text-xs focus:outline-none focus:border-gym-accent w-full focus:text-white transition-colors"
                                         placeholder="Ej: Fuerza máxima"
                                     />
@@ -76,7 +75,7 @@ export const DayConfigStep = ({ routine, onChange }: DayConfigStepProps) => {
                             </div>
 
                             <button
-                                onClick={() => handleRemoveDay(day.id)}
+                                onClick={() => day.id && handleRemoveDay(day.id)}
                                 className="p-1.5 text-gym-text-secondary hover:text-red-400 hover:bg-red-400/10 rounded-lg transition-colors absolute top-2 right-2"
                             >
                                 <Trash2 className="w-4 h-4" />

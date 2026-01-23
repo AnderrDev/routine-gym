@@ -4,14 +4,12 @@ import { WeeklyRoutine } from '../../../domain/entities/WeeklyRoutine';
 import { Exercise } from '../../../domain/entities/Exercise';
 import { CatalogExercise } from '../../../domain/entities/CatalogExercise';
 import { NestApiRoutineRepository } from '../../api/NestApiRoutineRepository';
-import { MobileLayout } from '../components/MobileLayout';
 import { StepIndicator } from '../components/StepIndicator';
 import { RoutineSetupStep } from '../components/builder/RoutineSetupStep';
 import { DayConfigStep } from '../components/builder/DayConfigStep';
 import { ExerciseSelectionStep } from '../components/builder/ExerciseSelectionStep';
 import { ExerciseSelectorModal } from '../components/ExerciseSelectorModal';
 import { ArrowLeft, ArrowRight, Save, X } from 'lucide-react';
-import { clsx } from 'clsx';
 
 const STEPS = 3;
 

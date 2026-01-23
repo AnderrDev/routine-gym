@@ -26,5 +26,12 @@ export class LocalStorageRoutineRepository implements RoutineRepository {
       return null;
     }
   }
+  async generate(_userId: string, _config: any): Promise<WeeklyRoutine> {
+    throw new Error('Method not implemented in LocalStorage repository.');
+  }
+
+  async delete(_routineId: string): Promise<void> {
+    localStorage.removeItem(STORAGE_KEY);
+  }
 }
 

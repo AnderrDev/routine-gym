@@ -26,5 +26,9 @@ export class LocalStorageTrackingRepository implements TrackingRepository {
       return null;
     }
   }
+  async loadHistory(): Promise<RoutineTracking[]> {
+    // Local storage implementation only stores current tracking
+    return [];
+  }
 }
 

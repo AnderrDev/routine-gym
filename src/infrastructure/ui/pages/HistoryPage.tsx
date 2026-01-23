@@ -1,15 +1,13 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { RoutineService } from '../../../application/services/RoutineService';
 import { NestApiRoutineRepository } from '../../api/NestApiRoutineRepository';
 import { NestApiTrackingRepository } from '../../api/NestApiTrackingRepository';
 import { MobileLayout } from '../components/MobileLayout';
 import { MobileCard } from '../components/MobileCard';
-import { ChevronDown, Calendar as CalendarIcon, Dumbbell } from 'lucide-react';
+import { ChevronDown, Dumbbell } from 'lucide-react';
 import { clsx } from 'clsx';
 
 export const HistoryPage = () => {
-    const navigate = useNavigate();
     const [history, setHistory] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
     const [expandedSessionId, setExpandedSessionId] = useState<string | null>(null);

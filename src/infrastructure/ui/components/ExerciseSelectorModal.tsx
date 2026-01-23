@@ -2,8 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { CatalogExercise } from '../../../domain/entities/CatalogExercise';
 import { NestApiCatalogRepository } from '../../api/NestApiCatalogRepository';
 import { MobileCard } from './MobileCard';
-import { Search, X, Dumbbell, Filter } from 'lucide-react';
-import { clsx } from 'clsx';
+import { Search, X, Dumbbell } from 'lucide-react';
 
 interface ExerciseSelectorModalProps {
     isOpen: boolean;
