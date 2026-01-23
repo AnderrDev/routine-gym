@@ -3,7 +3,7 @@ import { RoutineTracking } from '../../domain/entities/ExerciseTracking';
 import { AuthService } from '../../application/services/AuthService';
 
 export class NestApiTrackingRepository implements TrackingRepository {
-    private baseUrl = 'http://localhost:3000';
+    private baseUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000';
     private authService = new AuthService();
 
     async save(tracking: RoutineTracking, modifiedDayId?: string): Promise<void> {

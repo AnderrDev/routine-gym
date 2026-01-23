@@ -3,7 +3,7 @@ import { WeeklyRoutine } from '../../domain/entities/WeeklyRoutine';
 import { AuthService } from '../../application/services/AuthService';
 
 export class NestApiRoutineRepository implements RoutineRepository {
-    private baseUrl = 'http://localhost:3000';
+    private baseUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000';
     private authService = new AuthService();
 
     async save(routine: WeeklyRoutine): Promise<void> {

@@ -41,6 +41,7 @@ export const ExerciseCard = ({
 
   // State for Rep Input Modal
   const [activeSetModal, setActiveSetModal] = useState<{ setIndex: number; currentReps: number } | null>(null);
+  const [isConfirmingSet, setIsConfirmingSet] = useState(false);
 
   const timerIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const timerStartTimeRef = useRef<number | null>(null);
@@ -177,28 +178,31 @@ export const ExerciseCard = ({
   const handleSetClick = (setIndex: number) => {
     if (!onToggleSet) return;
 
-    // If set is already completed, just toggle it off directly (or allow editing reps?)
-    // Let's allow editing reps on completed sets too, but simpler flow for now:
-    // Click -> Open Modal with current reps or target reps
-
     const isCompleted = completedSets?.[setIndex] || false;
-    const recordedReps = repsPerSet?.[setIndex];
+
+    // If set is already completed, toggle it off directly (uncomplete it)
+    if (isCompleted) {
+      onToggleSet(setIndex); // Call without reps to toggle off
+      return;
+    }
+
+    // If set is not completed, open modal to input reps
     const targetReps = getTargetReps(exercise.reps);
-
-    // If completing (was false), defaulting to target reps
-    // If editing (was true), defaulting to recorded or target
-    const initialReps = isCompleted && recordedReps ? recordedReps : targetReps;
-
     setActiveSetModal({
       setIndex,
-      currentReps: initialReps
+      currentReps: targetReps
     });
   };
 
-  const confirmSetReps = () => {
+  const confirmSetReps = async () => {
     if (activeSetModal && onToggleSet) {
-      onToggleSet(activeSetModal.setIndex, activeSetModal.currentReps);
-      setActiveSetModal(null);
+      setIsConfirmingSet(true);
+      try {
+        await onToggleSet(activeSetModal.setIndex, activeSetModal.currentReps);
+      } finally {
+        setIsConfirmingSet(false);
+        setActiveSetModal(null);
+      }
     }
   };
 
@@ -347,7 +351,7 @@ export const ExerciseCard = ({
               </p>
               <div className="flex items-center justify-center gap-3">
                 <button
-                  onClick={() => setActiveSetModal(prev => prev ? { ...prev, currentReps: Math.max(0, prev.currentReps - 1) } : null)}
+                  onClick={() => setActiveSetModal(prev => prev ? { ...prev, currentReps: Math.max(4, prev.currentReps - 1) } : null)}
                   className="w-8 h-8 rounded-full bg-gym-card border border-gym-border flex items-center justify-center text-white active:scale-90"
                 >
                   -
@@ -356,7 +360,10 @@ export const ExerciseCard = ({
                   {activeSetModal.currentReps}
                 </span>
                 <button
-                  onClick={() => setActiveSetModal(prev => prev ? { ...prev, currentReps: prev.currentReps + 1 } : null)}
+                  onClick={() => {
+                    const maxReps = getTargetReps(exercise.reps);
+                    setActiveSetModal(prev => prev ? { ...prev, currentReps: Math.min(maxReps, prev.currentReps + 1) } : null);
+                  }}
                   className="w-8 h-8 rounded-full bg-gym-card border border-gym-border flex items-center justify-center text-white active:scale-90"
                 >
                   +
@@ -364,9 +371,17 @@ export const ExerciseCard = ({
               </div>
               <button
                 onClick={confirmSetReps}
-                className="w-full bg-gym-accent text-black font-bold py-2 rounded-lg text-xs uppercase tracking-wide active:scale-95 transition-transform"
+                disabled={isConfirmingSet}
+                className="w-full bg-gym-accent text-black font-bold py-2 rounded-lg text-xs uppercase tracking-wide active:scale-95 transition-transform disabled:cursor-not-allowed flex items-center justify-center gap-2"
               >
-                Confirmar
+                {isConfirmingSet ? (
+                  <>
+                    <div className="w-4 h-4 border-2 border-black/30 border-t-black rounded-full animate-spin" />
+                    <span>Guardando...</span>
+                  </>
+                ) : (
+                  'Confirmar'
+                )}
               </button>
             </div>
           </div>

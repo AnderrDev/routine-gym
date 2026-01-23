@@ -1,6 +1,18 @@
+/**
+ * Get the maximum target reps from a reps string (e.g., "6-8" returns 8, "10" returns 10)
+ */
 export const getTargetReps = (repsString: string): number => {
-    const match = repsString.match(/\d+/);
-    return match ? parseInt(match[0], 10) : 0;
+    // Match all numbers in the string
+    const matches = repsString.match(/\d+/g);
+    if (!matches || matches.length === 0) return 8; // Default to 8 if no match
+
+    // If there are multiple numbers (e.g., "6-8"), return the maximum
+    if (matches.length > 1) {
+        return Math.max(...matches.map(n => parseInt(n, 10)));
+    }
+
+    // Single number, return it
+    return parseInt(matches[0], 10);
 };
 
 export const getRestTime = (repsString: string): number => {

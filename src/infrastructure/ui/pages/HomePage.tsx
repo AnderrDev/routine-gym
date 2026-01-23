@@ -20,6 +20,7 @@ import type { ExerciseWeightStats } from '../../../application/services/WeightSt
 import { RoutineWizardModal } from '../components/RoutineWizardModal';
 import { MobileLayout } from '../components/MobileLayout';
 import { Plus, Zap, ChevronLeft, ChevronRight } from 'lucide-react';
+import { LoadingSpinner } from '../components/LoadingSpinner';
 
 type View = 'weekly' | 'daily';
 
@@ -326,10 +327,7 @@ export const HomePage = () => {
       )}
 
       {isLoading ? (
-        <div className="flex flex-col items-center justify-center py-20">
-          <div className="w-12 h-12 border-4 border-gym-accent border-t-transparent rounded-full animate-spin mb-4" />
-          <p className="text-gym-text-secondary font-bold uppercase tracking-widest text-[10px]">Sincronizando...</p>
-        </div>
+        <LoadingSpinner message="Sincronizando..." />
       ) : !routine ? (
         <div className="flex flex-col items-center justify-center min-h-[65vh] px-4 animate-in fade-in zoom-in-95 duration-500">
           <div className="w-full bg-gradient-to-br from-gym-dark to-gym-card border border-gym-border/50 rounded-3xl p-8 text-center space-y-8 relative overflow-hidden shadow-2xl">
@@ -358,7 +356,7 @@ export const HomePage = () => {
                 className="w-full bg-gym-accent hover:bg-gym-accent-secondary text-black font-black py-4 rounded-xl transition-all shadow-[0_4px_20px_-5px_rgba(228,253,60,0.4)] flex items-center justify-center gap-2 active:scale-[0.98] text-sm uppercase tracking-wider relative overflow-hidden group"
               >
                 <div className="absolute inset-0 bg-white/20 translate-y-full group-hover:translate-y-0 transition-transform duration-300" />
-                <span className="relative">✨ Generar Rutina Inteligente</span>
+                <span className="relative text-white">Generar Rutina Inteligente</span>
               </button>
 
               <button

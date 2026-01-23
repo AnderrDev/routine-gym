@@ -3,7 +3,7 @@ import { CatalogExercise } from '../../domain/entities/CatalogExercise';
 import { AuthService } from '../../application/services/AuthService';
 
 export class NestApiCatalogRepository implements CatalogRepository {
-    private baseUrl = 'http://localhost:3000';
+    private baseUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000';
     private authService = new AuthService();
 
     async getAllExercises(): Promise<CatalogExercise[]> {

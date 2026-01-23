@@ -16,7 +16,7 @@ export interface AuthResponse {
 }
 
 export class AuthService {
-    private baseUrl = 'http://localhost:3000/auth';
+    private baseUrl = `${import.meta.env.VITE_API_URL || 'http://localhost:3000'}/auth`;
 
     async register(data: any): Promise<AuthUser> {
         const response = await fetch(`${this.baseUrl}/register`, {

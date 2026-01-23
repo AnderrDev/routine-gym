@@ -9,6 +9,7 @@ import { NestApiRoutineRepository } from '../../api/NestApiRoutineRepository';
 import { NestApiTrackingRepository } from '../../api/NestApiTrackingRepository';
 import { WeeklyRoutine } from '../../../domain/entities/WeeklyRoutine';
 import { RoutineWizardModal } from '../components/RoutineWizardModal';
+import { LoadingSpinner } from '../components/LoadingSpinner';
 
 export const SettingsPage = () => {
     const navigate = useNavigate();
@@ -17,6 +18,7 @@ export const SettingsPage = () => {
 
     const [routine, setRoutine] = useState<WeeklyRoutine | null>(null);
     const [isWizardOpen, setIsWizardOpen] = useState(false);
+    const [isLoading, setIsLoading] = useState(true);
 
     // Services initialization
     const repository = new NestApiRoutineRepository();
@@ -28,8 +30,10 @@ export const SettingsPage = () => {
     }, []);
 
     const loadRoutine = async () => {
+        setIsLoading(true);
         const loadedRoutine = await routineService.loadRoutine();
         setRoutine(loadedRoutine);
+        setIsLoading(false);
     };
 
     const handleLogout = () => {
@@ -63,19 +67,24 @@ export const SettingsPage = () => {
                     <h1 className="text-2xl font-black italic text-white">AJUSTES</h1>
                 </div>
 
-                <ProfileSection user={user} onLogout={handleLogout} />
+                {isLoading ? (
+                    <LoadingSpinner message="Cargando perfil..." />
+                ) : (
+                    <>
+                        <ProfileSection user={user} onLogout={handleLogout} />
 
-                <RoutineSettingsSection
-                    routine={routine}
-                    onDelete={handleDeleteRoutine}
-                    onRegenerate={() => setIsWizardOpen(true)}
-                />
+                        <RoutineSettingsSection
+                            routine={routine}
+                            onDelete={handleDeleteRoutine}
+                        />
 
-                <div className="text-center pt-8">
-                    <p className="text-[10px] text-gym-text-secondary/50 font-mono">
-                        GYM APP v1.0.0
-                    </p>
-                </div>
+                        <div className="text-center pt-8">
+                            <p className="text-[10px] text-gym-text-secondary/50 font-mono">
+                                GYM APP v1.0.0
+                            </p>
+                        </div>
+                    </>
+                )}
             </div>
 
             <RoutineWizardModal
