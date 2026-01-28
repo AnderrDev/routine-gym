@@ -9,6 +9,7 @@ interface SetUpdateModalProps {
     initialWeight: number;
     onConfirm: (reps: number, weight: number) => void;
     onCancel: () => void;
+    mode?: 'single' | 'all';
 }
 
 export const SetUpdateModal = ({
@@ -18,8 +19,10 @@ export const SetUpdateModal = ({
     initialReps,
     initialWeight,
     onConfirm,
-    onCancel
-}: SetUpdateModalProps) => {
+    onCancel,
+    mode = 'single',
+    showReps = true
+}: SetUpdateModalProps & { showReps?: boolean }) => {
     const [reps, setReps] = useState(initialReps);
     const [weight, setWeight] = useState(initialWeight);
     const [isSaving, setIsSaving] = useState(false);
@@ -51,7 +54,9 @@ export const SetUpdateModal = ({
                     onClick={(e) => e.stopPropagation()}
                 >
                     <div className="space-y-1 text-center">
-                        <h3 className="text-gym-accent font-bold uppercase tracking-widest text-xs">Set {setNumber}</h3>
+                        <h3 className="text-gym-accent font-bold uppercase tracking-widest text-xs">
+                            {mode === 'all' ? 'TODOS LOS SETS' : (!showReps ? 'ACTUALIZAR PESO' : `Set ${setNumber}`)}
+                        </h3>
                         <p className="text-white font-black text-lg leading-tight line-clamp-2">{exerciseName}</p>
                     </div>
 
@@ -84,30 +89,32 @@ export const SetUpdateModal = ({
                         </div>
 
                         {/* Reps Control */}
-                        <div className="space-y-2">
-                            <p className="text-[10px] text-center text-gym-text-secondary uppercase font-bold tracking-wider">
-                                Repeticiones
-                            </p>
-                            <div className="flex items-center justify-center gap-4">
-                                <button
-                                    onClick={() => setReps(Math.max(0, reps - 1))}
-                                    className="w-10 h-10 rounded-xl bg-gym-card border border-gym-border flex items-center justify-center text-white active:scale-90 transition-transform"
-                                >
-                                    <span className="mb-1 text-lg font-bold text-gym-text-secondary">-</span>
-                                </button>
-                                <div className="w-20 text-center">
-                                    <span className="text-3xl font-black text-gym-accent tabular-nums tracking-tighter">
-                                        {reps}
-                                    </span>
+                        {showReps && (
+                            <div className="space-y-2">
+                                <p className="text-[10px] text-center text-gym-text-secondary uppercase font-bold tracking-wider">
+                                    Repeticiones
+                                </p>
+                                <div className="flex items-center justify-center gap-4">
+                                    <button
+                                        onClick={() => setReps(Math.max(0, reps - 1))}
+                                        className="w-10 h-10 rounded-xl bg-gym-card border border-gym-border flex items-center justify-center text-white active:scale-90 transition-transform"
+                                    >
+                                        <span className="mb-1 text-lg font-bold text-gym-text-secondary">-</span>
+                                    </button>
+                                    <div className="w-20 text-center">
+                                        <span className="text-3xl font-black text-gym-accent tabular-nums tracking-tighter">
+                                            {reps}
+                                        </span>
+                                    </div>
+                                    <button
+                                        onClick={() => setReps(reps + 1)}
+                                        className="w-10 h-10 rounded-xl bg-gym-card border border-gym-border flex items-center justify-center text-white active:scale-90 transition-transform"
+                                    >
+                                        <span className="mb-0.5 text-lg font-bold text-gym-text-secondary">+</span>
+                                    </button>
                                 </div>
-                                <button
-                                    onClick={() => setReps(reps + 1)}
-                                    className="w-10 h-10 rounded-xl bg-gym-card border border-gym-border flex items-center justify-center text-white active:scale-90 transition-transform"
-                                >
-                                    <span className="mb-0.5 text-lg font-bold text-gym-text-secondary">+</span>
-                                </button>
                             </div>
-                        </div>
+                        )}
                     </div>
 
                     <div className="pt-2">
@@ -122,7 +129,7 @@ export const SetUpdateModal = ({
                                     <span>Guardando</span>
                                 </>
                             ) : (
-                                'Completar Set'
+                                mode === 'all' ? 'COMPLETAR TODOS' : (!showReps ? 'Guardar Peso' : 'Completar Set')
                             )}
                         </button>
                     </div>

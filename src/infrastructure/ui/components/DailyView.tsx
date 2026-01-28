@@ -23,12 +23,14 @@ interface DailyViewProps {
 }
 
 import { SetUpdateModal } from './SetUpdateModal';
-import { useState } from 'react';
-
-// ... (existing helper function if any)
+import { useState, useEffect } from 'react';
+import { getTargetReps } from '../utils/timerUtils';
+import { WeightStatsService } from '../../../application/services/WeightStatsService';
+import { WeightSuggestionService } from '../../../application/services/WeightSuggestionService';
 
 export const DailyView = ({
   day,
+  routine,
   weekSessions,
   trackingService,
   onBack,
@@ -44,67 +46,69 @@ export const DailyView = ({
     setNumber: number; // 1-based (for display)
     currentReps: number;
     currentWeight: number;
+    isWholeExercise?: boolean;
   } | null>(null);
-  // const weightStatsService = new WeightStatsService();
-  // const weightSuggestionService = new WeightSuggestionService();
 
-  // Find session for this day (from the weekSessions passed down)
-  // We match by workoutDayId and ensure it's the correct date we are viewing
-  // Note: weekSessions should contain sessions for the current week context
-  // If we are viewing a specific day, we assume currentDate matches that day or we find the session for that day number
+  const [activeWeightEdit, setActiveWeightEdit] = useState<{
+    exerciseIndex: number;
+    exerciseName: string;
+    currentWeight: number;
+    dayNumber: number;
+  } | null>(null);
 
-  // Logic: The 'day' object has 'dayNumber'. We need to find the specific Date that corresponds to this day number in the current week.
-  // This logic was previously in HomePage (getStartOfWeek). We might need to receive the target date for this specific day.
-  // Actually, 'currentDate' in HomePage is the "selected date" for daily view? No, it's the anchor for the week.
+  const [suggestions, setSuggestions] = useState<Record<string, any>>({});
 
-  // Let's assume we want to track for "Today" if the day matches today's index, or allow tracking for past/future.
-  // For simplicity, let's find a session in 'weekSessions' that matches 'day.id'.
-  // But a user might have multiple sessions for the same day ID in history.
-  // 'weekSessions' is filtered by date range in HomePage, so it's safe to just look for dayId.
+  useEffect(() => {
+    const loadSuggestions = async () => {
+      if (!routine || !day) return;
+      try {
+        const routineTracking = await trackingService.getRoutineTracking(routine);
+        const statsService = new WeightStatsService();
+        const suggestionService = new WeightSuggestionService();
+
+        const newSuggestions: Record<string, any> = {};
+
+        day.exercises.forEach((ex) => {
+          const stats = statsService.getExerciseStats(routine, routineTracking, ex.name);
+          if (stats && stats.entries.length > 0) {
+            const suggestion = suggestionService.suggestWeight(stats.entries);
+            if (suggestion) {
+              newSuggestions[ex.name] = suggestion;
+            }
+          }
+        });
+        setSuggestions(newSuggestions);
+      } catch (e) {
+        console.error("Error loading suggestions", e);
+      }
+    };
+    loadSuggestions();
+  }, [routine, day, trackingService, weekSessions]);
+
   const session = weekSessions.find(s => s.workoutDayId === day.id);
 
-  // Helper Wrappers using TrackingService
-  const isFullyCompleted = false; // TODO: Implement in TrackingService if needed, or remove notion of "Fully Completed" UI
+  const isFullyCompleted = false;
   const progress = {
     percentage: trackingService.calculateDayProgress(session, day.exercises.length),
     total: day.exercises.length
   };
 
   const handleToggleSet = async (exerciseIndex: number, setIndex: number, reps?: number, weight?: number) => {
-    // 1. Ensure Session Exists
     let currentSession = session;
     if (!currentSession) {
       if (!day.id) throw new Error("Day ID is missing");
       currentSession = await trackingService.startSession(day.id, day.name);
     }
 
-    // 2. Log Set
     const ex = day.exercises[exerciseIndex];
     const exerciseId = ex.id || 'unknown-id';
 
-    // Find existing set ID if possible to preserve it
     let setId = uuidv4();
     const existingSessionExercise = currentSession.exercises.find(e => e.exerciseId === exerciseId);
     if (existingSessionExercise) {
       const existingSet = existingSessionExercise.sets.find(s => s.setNumber === setIndex + 1);
       if (existingSet) {
         setId = existingSet.id;
-        // If we are toggling a specific set that is already completed, we assume the intent is to UN-toggle (remove) it.
-        // However, we also support updating weight/reps.
-        // The UI calls handleToggleSet when "Saving" from valid input (which means we want to overwrite/update),
-        // OR when clicking the bubble directly (which might mean toggle off).
-
-        // To distinguish:
-        // - If reps/weight are provided (from Modal confirm), we intend to UPDATE/SAVE.
-        // - If no optional params are explicit (legacy toggle), check current state.
-        // Actually, the new UI always passes params from the modal.
-        // But we also have `handleSetClick` in ExerciseCard which might call `onToggleSet(index)` without args if it's already completed?
-
-        // Let's look at ExerciseCard logic:
-        // "if (isCompleted) { onToggleSet(setIndex); return; }" -> Called with NO args.
-        // "confirmSetReps" -> passes args.
-
-        // So: If reps/weight are UNDEFINED, and set exists -> DELETE.
         if (reps === undefined && weight === undefined) {
           await trackingService.deleteSet(currentSession, exerciseId, setIndex + 1);
           onSessionUpdate();
@@ -131,7 +135,6 @@ export const DailyView = ({
 
   return (
     <div className="w-full pb-20">
-      {/* Header */}
       <div className="flex items-center gap-3 mb-4">
         <button
           onClick={onBack}
@@ -169,23 +172,24 @@ export const DailyView = ({
         )}
       </div>
 
-      {/* Exercises List */}
       <div className="space-y-3 mb-8">
+
         {day.exercises.map((exercise, index) => {
-          // Weight comes from routine, not tracking
-          const weight = exercise.defaultWeight;
+          // Find the corresponding exercise execution in the session
+          const sessionExercise = session?.exercises.find(e => e.exerciseId === exercise.id || e.exerciseNameSnapshot === exercise.name);
 
-          // Use tracking service helpers for status
-          // In real implementation, these helpers might need exercise ID
+          // Determine the weight to display:
+          // 1. If we have a session with sets, use the weight from the first set (historical accuracy)
+          // 2. Fallback to current routine default weight
+          let weight = exercise.defaultWeight;
+          if (sessionExercise && sessionExercise.sets && sessionExercise.sets.length > 0) {
+            weight = sessionExercise.sets[0].weight;
+          }
           const completed = trackingService.isExerciseCompleted(session, exercise.id || '', exercise.sets);
-          // const completedSetsCount = trackingService.getCompletedSets(session, exercise.id || '');
           const completedSets = trackingService.getSetCompletionStatus(session, exercise.id || '', exercise.sets);
-          const repsPerSet = new Array(exercise.sets).fill(0); // Placeholder - TODO: get real reps from session
+          const repsPerSet = new Array(exercise.sets).fill(0);
+          const suggestion = suggestions[exercise.name] || null;
 
-          // Calculate suggestion
-          // const stats = weightStatsService.getExerciseStats(routine, tracking, exercise.name);
-          // const suggestion = stats ? weightSuggestionService.suggestWeight(stats.entries) : null;
-          const suggestion = null;
 
           return (
             <ExerciseCard
@@ -197,9 +201,29 @@ export const DailyView = ({
               completedSets={completedSets}
               repsPerSet={repsPerSet}
               onToggleComplete={() => {
-                // onToggleExercise(day.dayNumber, index); 
-                // Legacy quick toggle, maybe map to "fill all sets"?
-                console.log("Toggle exercise not implemented yet");
+                if (completed) {
+                  if (!session && !day.id) return;
+                  const currentSession = session;
+                  if (currentSession) {
+                    trackingService.toggleExerciseCompletion(
+                      currentSession,
+                      exercise.id || '',
+                      exercise.name,
+                      exercise.sets,
+                      0, 0
+                    ).then(() => onSessionUpdate());
+                  }
+                } else {
+                  setActiveEditingSet({
+                    exerciseIndex: index,
+                    exerciseName: exercise.name,
+                    setIndex: -1,
+                    setNumber: 0,
+                    currentReps: getTargetReps(exercise.reps), // Default to target reps
+                    currentWeight: exercise.defaultWeight || 0,
+                    isWholeExercise: true
+                  });
+                }
               }}
               onWeightChange={(newWeight) => {
                 onWeightChange(day.dayNumber, index, newWeight);
@@ -223,6 +247,14 @@ export const DailyView = ({
                   currentWeight: currentWeight
                 });
               }}
+              onRequestWeightEdit={(currentWeight) => {
+                setActiveWeightEdit({
+                  exerciseIndex: index,
+                  exerciseName: exercise.name,
+                  currentWeight: currentWeight,
+                  dayNumber: day.dayNumber
+                });
+              }}
             />
           );
         })}
@@ -234,13 +266,50 @@ export const DailyView = ({
         setNumber={activeEditingSet?.setNumber || 0}
         initialReps={activeEditingSet?.currentReps || 0}
         initialWeight={activeEditingSet?.currentWeight || 0}
+        mode={activeEditingSet?.isWholeExercise ? 'all' : 'single'}
         onConfirm={async (reps, weight) => {
           if (activeEditingSet) {
-            await handleToggleSet(activeEditingSet.exerciseIndex, activeEditingSet.setIndex, reps, weight);
+            if (activeEditingSet.isWholeExercise) {
+              let currentSession = session;
+              if (!currentSession) {
+                if (!day.id) return;
+                currentSession = await trackingService.startSession(day.id, day.name);
+              }
+              const ex = day.exercises[activeEditingSet.exerciseIndex];
+              await trackingService.toggleExerciseCompletion(
+                currentSession,
+                ex.id || '',
+                ex.name,
+                ex.sets,
+                weight,
+                reps
+              );
+              onSessionUpdate();
+            } else {
+              await handleToggleSet(activeEditingSet.exerciseIndex, activeEditingSet.setIndex, reps, weight);
+            }
             setActiveEditingSet(null);
           }
         }}
         onCancel={() => setActiveEditingSet(null)}
+      />
+
+      {/* Modal for Weight Only */}
+      <SetUpdateModal
+        isOpen={!!activeWeightEdit}
+        exerciseName={activeWeightEdit?.exerciseName || ''}
+        setNumber={0} // Not used in weight mode
+        initialReps={0} // Not used in weight mode
+        initialWeight={activeWeightEdit?.currentWeight || 0}
+        mode="single"
+        showReps={false}
+        onConfirm={async (_, weight) => {
+          if (activeWeightEdit) {
+            await onWeightChange(activeWeightEdit.dayNumber, activeWeightEdit.exerciseIndex, weight);
+            setActiveWeightEdit(null);
+          }
+        }}
+        onCancel={() => setActiveWeightEdit(null)}
       />
     </div>
   );

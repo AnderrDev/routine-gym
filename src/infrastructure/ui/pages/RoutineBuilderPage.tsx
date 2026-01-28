@@ -92,6 +92,7 @@ export const RoutineBuilderPage = () => {
             name: catalogExercise.name,
             sets: 3,
             reps: "8-12",
+            defaultWeight: 0,
             isFinisher: false
         };
 

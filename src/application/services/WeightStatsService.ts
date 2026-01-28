@@ -35,7 +35,7 @@ export class WeightStatsService {
     referenceDate: Date = new Date()
   ): PeriodStats {
     const { startDate, endDate } = this.getPeriodDates(period, referenceDate);
-    
+
     const exerciseMap = new Map<string, ExerciseWeightStats>();
 
     if (!tracking) {
@@ -53,7 +53,7 @@ export class WeightStatsService {
     routine.days.forEach(day => {
       day.exercises.forEach((exercise, exerciseIndex) => {
         const key = `${day.dayNumber}-${exerciseIndex}`;
-        
+
         // Buscar tracking para este ejercicio
         const dayTracking = tracking.days.find(d => d.dayNumber === day.dayNumber);
         const exerciseTracking = dayTracking?.exercises.find(
@@ -85,20 +85,20 @@ export class WeightStatsService {
 
         // Agregar entradas del historial
         stats.entries.push(...filteredHistory);
-        
-        // Si hay peso actual y está en el período, agregarlo también
-        if (exerciseTracking.weight) {
-          const weightDate = exerciseTracking.completedAt 
+
+        // Si hay peso actual y está en el período, y está COMPLETADO
+        if (exerciseTracking.weight && exerciseTracking.completed) {
+          const weightDate = exerciseTracking.completedAt
             ? new Date(exerciseTracking.completedAt)
             : new Date();
-          
+
           if (weightDate >= startDate && weightDate <= endDate) {
             // Verificar si ya existe en el historial
             const exists = filteredHistory.some(
-              e => new Date(e.date).toDateString() === weightDate.toDateString() && 
-                   e.weight === exerciseTracking.weight
+              e => new Date(e.date).toDateString() === weightDate.toDateString() &&
+                e.weight === exerciseTracking.weight
             );
-            
+
             if (!exists) {
               stats.entries.push({
                 weight: exerciseTracking.weight,
@@ -116,7 +116,7 @@ export class WeightStatsService {
       if (stats.entries.length === 0) return stats;
 
       // Ordenar por fecha
-      stats.entries.sort((a, b) => 
+      stats.entries.sort((a, b) =>
         new Date(a.date).getTime() - new Date(b.date).getTime()
       );
 
@@ -196,12 +196,13 @@ export class WeightStatsService {
           allEntries.push(...exerciseTracking.weightHistory);
         }
 
-        // Agregar peso actual si existe
-        if (exerciseTracking.weight) {
-          const weightDate = exerciseTracking.completedAt 
+        // Agregar peso actual SI Y SOLO SI el ejercicio está completado
+        // Esto previene que al cambiar el peso en la UI se tome como "logrado" y sugiera subir más
+        if (exerciseTracking.weight && exerciseTracking.completed) {
+          const weightDate = exerciseTracking.completedAt
             ? new Date(exerciseTracking.completedAt)
             : new Date();
-          
+
           allEntries.push({
             weight: exerciseTracking.weight,
             date: weightDate.toISOString(),
@@ -226,7 +227,7 @@ export class WeightStatsService {
     };
 
     // Ordenar y calcular estadísticas
-    stats.entries.sort((a: WeightHistoryEntry, b: WeightHistoryEntry) => 
+    stats.entries.sort((a: WeightHistoryEntry, b: WeightHistoryEntry) =>
       new Date(a.date).getTime() - new Date(b.date).getTime()
     );
 

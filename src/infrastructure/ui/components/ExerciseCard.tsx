@@ -19,6 +19,7 @@ interface ExerciseCardProps {
   onShowStats?: () => void;
   onToggleSet?: (setIndex: number, reps?: number, weight?: number) => void;
   onRequestEdit?: (setIndex: number, currentReps: number, currentWeight: number) => void;
+  onRequestWeightEdit?: (currentWeight: number) => void;
 }
 
 
@@ -35,10 +36,11 @@ export const ExerciseCard = ({
   onShowInfo,
   onShowStats,
   onToggleSet,
-  onRequestEdit
+  onRequestEdit,
+  onRequestWeightEdit
 }: ExerciseCardProps) => {
-  const [isEditingWeight, setIsEditingWeight] = useState(false);
-  const [weightInput, setWeightInput] = useState(weight?.toString() || '');
+  // const [isEditingWeight, setIsEditingWeight] = useState(false); // Removed inline state
+  // const [weightInput, setWeightInput] = useState(weight?.toString() || ''); // Removed inline state
   const [activeTimer, setActiveTimer] = useState<{ setIndex: number; timeLeft: number } | null>(null);
 
   const timerIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -52,11 +54,7 @@ export const ExerciseCard = ({
     }
   }, []);
 
-  useEffect(() => {
-    if (!isEditingWeight) {
-      setWeightInput(weight?.toString() || '');
-    }
-  }, [weight, isEditingWeight]);
+
 
   useEffect(() => {
     if (!completedSets || exercise.isFinisher) {
@@ -148,29 +146,7 @@ export const ExerciseCard = ({
     }
   };
 
-  const handleWeightBlur = () => {
-    setIsEditingWeight(false);
-    const trimmed = weightInput.trim();
-    if (trimmed === '') {
-      if (onWeightChange) onWeightChange(undefined);
-      return;
-    }
 
-    const numWeight = parseFloat(trimmed);
-    if (!isNaN(numWeight) && numWeight >= 0 && isFinite(numWeight)) {
-      if (onWeightChange) onWeightChange(numWeight);
-    } else {
-      setWeightInput(weight?.toString() || '');
-    }
-  };
-
-  const handleWeightKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter') e.currentTarget.blur();
-    else if (e.key === 'Escape') {
-      setWeightInput(weight?.toString() || '');
-      setIsEditingWeight(false);
-    }
-  };
 
   // Set Click Handler
   const handleSetClick = (setIndex: number) => {
@@ -240,32 +216,22 @@ export const ExerciseCard = ({
               <span className="text-white">{exercise.reps}</span> Reps
             </span>
             {onWeightChange && (
-              <div
-                onClick={(e) => { e.stopPropagation(); setIsEditingWeight(true); }}
-                className="flex items-center gap-1 font-bold text-gym-accent py-0 px-1.5 bg-gym-accent/10 rounded-md cursor-text min-w-[50px] justify-center"
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (onRequestWeightEdit) onRequestWeightEdit(weight || exercise.defaultWeight || 0);
+                }}
+                className="flex items-center gap-1 font-bold text-gym-accent py-0 px-1.5 bg-gym-accent/10 rounded-md active:bg-gym-accent/20 transition-colors min-w-[50px] justify-center"
               >
-                {isEditingWeight ? (
-                  <input
-                    autoFocus
-                    type="number"
-                    inputMode="decimal"
-                    value={weightInput}
-                    onChange={(e) => setWeightInput(e.target.value)}
-                    onBlur={handleWeightBlur}
-                    onKeyDown={handleWeightKeyDown}
-                    onClick={(e) => e.stopPropagation()}
-                    className="w-10 bg-transparent text-center focus:outline-none text-xs"
-                  />
-                ) : (
-                  <span className="text-xs">{weight ? `${weight}kg` : 'Peso?'}</span>
-                )}
-              </div>
+                <span className="text-xs">{weight ? `${weight}kg` : 'Peso?'}</span>
+              </button>
             )}
 
-            {suggestedWeight && !weight && (
+            {suggestedWeight && weight !== suggestedWeight.weight && (
               <div className="flex items-center gap-1 text-[10px] bg-gym-card border border-gym-accent/30 text-gym-accent px-1.5 py-0.5 rounded animate-in fade-in zoom-in ml-1">
-                <span>Sugerido: {suggestedWeight.weight}kg</span>
+                <span>Sug: {suggestedWeight.weight}kg</span>
                 {suggestedWeight.reason === 'increase' && <span className="text-xs">↑</span>}
+                {suggestedWeight.reason === 'decrease' && <span className="text-xs text-red-400">↓</span>}
               </div>
             )}
           </div>

@@ -85,7 +85,7 @@ export const ExerciseSelectionStep = ({ routine, onChange, onOpenExerciseModal }
                                                 <input
                                                     type="number"
                                                     placeholder="0"
-                                                    step="2.5"
+                                                    step="0.5"
                                                     value={ex.defaultWeight || ''}
                                                     onChange={(e) => handleUpdateExercise(dayIndex, exIndex, 'defaultWeight', parseFloat(e.target.value) || 0)}
                                                     className="bg-transparent w-full font-black text-white text-xs text-center focus:outline-none focus:text-gym-accent placeholder:text-gym-text-secondary/50"

@@ -1,3 +1,4 @@
+import { seedDatabase } from '../../../persistence/seeder';
 import { useState, useEffect } from 'react';
 import { AuthUser } from '../../../../application/services/AuthService';
 import { Edit2, Save, LogOut, Flame, Calendar, TrendingUp } from 'lucide-react';
@@ -168,11 +169,27 @@ export const ProfileSection = ({ user, onLogout }: ProfileSectionProps) => {
                 <div className="pt-2 border-t border-gym-border/30">
                     <button
                         onClick={onLogout}
-                        className="w-full py-2 flex items-center justify-center gap-2 text-red-400 hover:bg-red-400/10 rounded-xl transition-colors text-xs font-bold"
+                        className="w-full bg-gym-card border border-gym-border text-red-400 font-bold py-3.5 rounded-xl uppercase tracking-wider text-xs active:scale-95 transition-all flex items-center justify-center gap-2"
                     >
-                        <LogOut className="w-3.5 h-3.5" />
+                        <LogOut className="w-4 h-4" />
                         Cerrar Sesión
                     </button>
+
+                    {/* Dev Tools */}
+                    <div className="pt-4 mt-4 border-t border-gym-border/30">
+                        <p className="text-[10px] text-gym-text-secondary uppercase tracking-widest font-bold mb-2 text-center">Developer Tools</p>
+                        <button
+                            onClick={async () => {
+                                if (confirm('⚠️ ESTO BORRARÁ TODOS TUS DATOS y creará datos de prueba. ¿Estás seguro?')) {
+                                    await seedDatabase();
+                                    window.location.reload();
+                                }
+                            }}
+                            className="w-full bg-gym-card/50 border border-gym-border/50 text-gym-accent font-bold py-2.5 rounded-xl text-xs active:scale-95 transition-all hover:bg-gym-card"
+                        >
+                            🌱 Sembrar Datos de Prueba
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>
