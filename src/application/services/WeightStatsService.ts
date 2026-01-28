@@ -104,6 +104,8 @@ export class WeightStatsService {
                 weight: exerciseTracking.weight,
                 date: weightDate.toISOString(),
                 dayNumber: day.dayNumber,
+                repsPerSet: exerciseTracking.repsPerSet?.filter((r): r is number => r !== undefined),
+                completed: exerciseTracking.completed,
               });
             }
           }
@@ -207,6 +209,8 @@ export class WeightStatsService {
             weight: exerciseTracking.weight,
             date: weightDate.toISOString(),
             dayNumber: day.dayNumber,
+            repsPerSet: exerciseTracking.repsPerSet?.filter((r): r is number => r !== undefined),
+            completed: exerciseTracking.completed,
           });
         }
       });

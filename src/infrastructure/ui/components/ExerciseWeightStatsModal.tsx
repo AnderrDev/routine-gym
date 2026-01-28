@@ -119,17 +119,18 @@ export const ExerciseWeightStatsModal = ({
           Evolución del Peso
         </div>
         <div className="relative" style={{ height: `${chartHeight}px` }}>
-          <svg width="100%" height={chartHeight} className="overflow-visible">
+          <svg width="100%" height={chartHeight} viewBox="0 0 100 100" preserveAspectRatio="none" className="overflow-visible">
             {/* Líneas de referencia */}
             {[0, 0.25, 0.5, 0.75, 1].map((ratio, i) => (
               <line
                 key={i}
                 x1="0"
-                y1={chartHeight * ratio}
-                x2="100%"
-                y2={chartHeight * ratio}
+                y1={100 * ratio}
+                x2="100"
+                y2={100 * ratio}
                 stroke="rgba(255, 255, 255, 0.1)"
-                strokeWidth="1"
+                strokeWidth="0.5"
+                vectorEffect="non-scaling-stroke"
               />
             ))}
 
@@ -138,34 +139,37 @@ export const ExerciseWeightStatsModal = ({
               <polyline
                 points={filteredEntries.map((entry, i) => {
                   const x = (i / (filteredEntries.length - 1 || 1)) * 100;
-                  const y = chartHeight - ((entry.weight - minWeight) / range) * chartHeight;
-                  return `${x}%,${y}`;
+                  const y = 100 - ((entry.weight - minWeight) / range) * 100;
+                  return `${x},${y}`;
                 }).join(' ')}
                 fill="none"
                 stroke="var(--gym-accent)"
-                strokeWidth="3"
+                strokeWidth="2"
+                vectorEffect="non-scaling-stroke"
               />
             )}
 
             {/* Puntos */}
             {filteredEntries.map((entry, i) => {
               const x = (i / (filteredEntries.length - 1 || 1)) * 100;
-              const y = chartHeight - ((entry.weight - minWeight) / range) * chartHeight;
+              const y = 100 - ((entry.weight - minWeight) / range) * 100;
               return (
                 <g key={i}>
                   <circle
-                    cx={`${x}%`}
+                    cx={x}
                     cy={y}
-                    r="6"
+                    r="2"
                     fill="var(--gym-accent)"
                     stroke="var(--gym-dark)"
-                    strokeWidth="2"
+                    strokeWidth="1"
+                    vectorEffect="non-scaling-stroke"
                   />
                   <text
-                    x={`${x}%`}
-                    y={y - 10}
+                    x={x}
+                    y={y - 3}
                     textAnchor="middle"
                     className="text-xs fill-gym-text-secondary"
+                    style={{ fontSize: '4px' }}
                   >
                     {entry.weight.toFixed(1)}
                   </text>
@@ -243,11 +247,10 @@ export const ExerciseWeightStatsModal = ({
               <button
                 key={period}
                 onClick={() => setSelectedPeriod(period)}
-                className={`px-3 py-1.5 text-sm rounded transition-colors ${
-                  selectedPeriod === period
-                    ? 'bg-gym-accent text-white'
-                    : 'bg-gym-dark text-gym-text hover:bg-gym-card border border-gym-border'
-                }`}
+                className={`px-3 py-1.5 text-sm rounded transition-colors ${selectedPeriod === period
+                  ? 'bg-gym-accent text-white'
+                  : 'bg-gym-dark text-gym-text hover:bg-gym-card border border-gym-border'
+                  }`}
               >
                 {period === 'all' ? 'Todo' : period === 'day' ? 'Día' : period === 'week' ? 'Semana' : 'Mes'}
               </button>
@@ -314,6 +317,60 @@ export const ExerciseWeightStatsModal = ({
                 </div>
               )}
 
+              {/* Reps by Weight Statistics */}
+              {filteredEntries.length > 0 && (() => {
+                // Group entries by weight
+                const repsByWeight = new Map<number, number[]>();
+
+                filteredEntries.forEach(entry => {
+                  if (entry.repsPerSet && entry.repsPerSet.length > 0) {
+                    if (!repsByWeight.has(entry.weight)) {
+                      repsByWeight.set(entry.weight, []);
+                    }
+                    repsByWeight.get(entry.weight)!.push(...entry.repsPerSet);
+                  }
+                });
+
+                if (repsByWeight.size > 0) {
+                  // Sort by weight descending
+                  const sortedWeights = Array.from(repsByWeight.keys()).sort((a, b) => b - a);
+
+                  return (
+                    <div className="mt-6 bg-gym-dark border border-gym-border rounded-lg p-4">
+                      <h3 className="text-sm font-semibold text-gym-accent mb-3">
+                        Repeticiones por Peso
+                      </h3>
+                      <div className="space-y-2">
+                        {sortedWeights.map(weight => {
+                          const reps = repsByWeight.get(weight)!;
+                          const avgReps = reps.reduce((a, b) => a + b, 0) / reps.length;
+                          const maxReps = Math.max(...reps);
+                          const minReps = Math.min(...reps);
+
+                          return (
+                            <div key={weight} className="flex items-center justify-between bg-gym-card border border-gym-border rounded p-2">
+                              <div className="flex items-center gap-2">
+                                <div className="w-1.5 h-1.5 rounded-full bg-gym-accent"></div>
+                                <span className="text-sm font-bold text-white">{weight} kg</span>
+                              </div>
+                              <div className="text-right">
+                                <div className="text-sm text-gym-text">
+                                  Promedio: <span className="font-bold text-gym-accent">{avgReps.toFixed(1)}</span> reps
+                                </div>
+                                <div className="text-xs text-gym-text-secondary">
+                                  Máx: {maxReps} | Mín: {minReps}
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                }
+                return null;
+              })()}
+
               {/* Gráfico */}
               {renderChart()}
 
@@ -340,8 +397,15 @@ export const ExerciseWeightStatsModal = ({
                             </div>
                           </div>
                         </div>
-                        <div className="text-lg font-bold text-gym-accent">
-                          {entry.weight.toFixed(1)} kg
+                        <div className="text-right">
+                          <div className="text-lg font-bold text-gym-accent">
+                            {entry.weight.toFixed(1)} kg
+                          </div>
+                          {entry.repsPerSet && entry.repsPerSet.length > 0 && (
+                            <div className="text-xs text-gym-text-secondary">
+                              {entry.repsPerSet.join(', ')} reps
+                            </div>
+                          )}
                         </div>
                       </div>
                     ))}

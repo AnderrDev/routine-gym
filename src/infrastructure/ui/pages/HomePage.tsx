@@ -4,7 +4,7 @@ import { WeeklyRoutine } from '../../../domain/entities/WeeklyRoutine';
 // import { RoutineTracking } from '../../../domain/entities/ExerciseTracking';
 // import { RoutineService } from '../../../application/services/RoutineService';
 // import { ExerciseInfoService } from '../../../application/services/ExerciseInfoService';
-// import { WeightStatsService } from '../../../application/services/WeightStatsService';
+import { WeightStatsService } from '../../../application/services/WeightStatsService';
 // import { WgerExerciseApiRepository } from '../../api/WgerExerciseApiRepository';
 import { AuthService } from '../../../application/services/AuthService';
 import { WeeklyView } from '../components/WeeklyView';
@@ -49,6 +49,28 @@ export const HomePage = () => {
   const [exerciseStats, setExerciseStats] = useState<any | null>(null);
 
   const [minDate, setMinDate] = useState<Date | null>(null);
+
+  // Restore view state from localStorage on mount
+  useEffect(() => {
+    const savedView = localStorage.getItem('gym-current-view');
+    const savedDayNumber = localStorage.getItem('gym-selected-day');
+
+    if (savedView === 'daily' && savedDayNumber) {
+      setCurrentView('daily');
+      setSelectedDayNumber(parseInt(savedDayNumber, 10));
+    }
+  }, []);
+
+  // Save view state to localStorage whenever it changes
+  useEffect(() => {
+    if (currentView === 'daily' && selectedDayNumber !== null) {
+      localStorage.setItem('gym-current-view', 'daily');
+      localStorage.setItem('gym-selected-day', selectedDayNumber.toString());
+    } else {
+      localStorage.removeItem('gym-current-view');
+      localStorage.removeItem('gym-selected-day');
+    }
+  }, [currentView, selectedDayNumber]);
 
   useEffect(() => {
     const loadData = async () => {
@@ -215,9 +237,16 @@ export const HomePage = () => {
     if (!routine) return;
     setSelectedExerciseForStats(exerciseName);
     setIsExerciseStatsModalOpen(true);
-    // TODO: Update WeightStatsService to use TrackingService/WorkoutSessions
-    // const stats = weightStatsService.getExerciseStats(routine, tracking, exerciseName);
-    // setExerciseStats(stats);
+
+    try {
+      const routineTracking = await trackingService.getRoutineTracking(routine);
+      const statsService = new WeightStatsService();
+      const stats = statsService.getExerciseStats(routine, routineTracking, exerciseName);
+      setExerciseStats(stats);
+    } catch (error) {
+      console.error('Error loading exercise stats:', error);
+      setExerciseStats(null);
+    }
   };
 
   const handleCloseExerciseStats = () => {

@@ -13,6 +13,7 @@ interface ExerciseCardProps {
   suggestedWeight?: { weight: number; reason: 'increase' | 'maintain' | 'decrease' | 'new' } | null;
   completedSets?: boolean[];
   repsPerSet?: (number | undefined)[];
+  weightsPerSet?: (number | undefined)[];
   onToggleComplete?: () => void;
   onWeightChange?: (weight: number | undefined) => void;
   onShowInfo?: () => void;
@@ -31,6 +32,7 @@ export const ExerciseCard = ({
   suggestedWeight,
   completedSets,
   repsPerSet,
+  weightsPerSet,
   onToggleComplete,
   onWeightChange,
   onShowInfo,
@@ -242,19 +244,26 @@ export const ExerciseCard = ({
               {Array.from({ length: exercise.sets }, (_, i) => {
                 const isSetCompleted = completedSets?.[i] || false;
                 const loggedReps = repsPerSet?.[i];
+                const loggedWeight = weightsPerSet?.[i];
 
                 return (
                   <button
                     key={i}
                     onClick={(e) => { e.stopPropagation(); handleSetClick(i); }}
                     className={clsx(
-                      "w-7 h-7 rounded-md text-[10px] font-bold flex items-center justify-center transition-all duration-200 border",
+                      "min-w-[28px] h-7 px-1.5 rounded-md text-[10px] font-bold flex items-center justify-center transition-all duration-200 border",
                       isSetCompleted
-                        ? "bg-gym-accent text-white border-gym-accent"
+                        ? "bg-gym-accent text-black border-gym-accent"
                         : "bg-gym-dark/50 text-gym-text-secondary border-gym-border hover:border-gym-accent/50"
                     )}
                   >
-                    {loggedReps ? loggedReps : (i + 1)}
+                    {isSetCompleted && loggedReps && loggedWeight ? (
+                      <span className="whitespace-nowrap">{loggedReps}@{loggedWeight}</span>
+                    ) : isSetCompleted && loggedReps ? (
+                      loggedReps
+                    ) : (
+                      i + 1
+                    )}
                   </button>
                 );
               })}

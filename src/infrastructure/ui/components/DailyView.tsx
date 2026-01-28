@@ -187,7 +187,21 @@ export const DailyView = ({
           }
           const completed = trackingService.isExerciseCompleted(session, exercise.id || '', exercise.sets);
           const completedSets = trackingService.getSetCompletionStatus(session, exercise.id || '', exercise.sets);
+
+          // Extract reps and weights per set from session
           const repsPerSet = new Array(exercise.sets).fill(0);
+          const weightsPerSet = new Array(exercise.sets).fill(undefined);
+
+          if (sessionExercise && sessionExercise.sets) {
+            sessionExercise.sets.forEach((set) => {
+              const setIndex = set.setNumber - 1;
+              if (setIndex >= 0 && setIndex < exercise.sets) {
+                repsPerSet[setIndex] = set.reps;
+                weightsPerSet[setIndex] = set.weight;
+              }
+            });
+          }
+
           const suggestion = suggestions[exercise.name] || null;
 
 
@@ -200,6 +214,7 @@ export const DailyView = ({
               suggestedWeight={suggestion}
               completedSets={completedSets}
               repsPerSet={repsPerSet}
+              weightsPerSet={weightsPerSet}
               onToggleComplete={() => {
                 if (completed) {
                   if (!session && !day.id) return;

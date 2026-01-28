@@ -35,7 +35,8 @@ export class TrainingStatsService {
     }
 
     /**
-     * Calculate current training streak (consecutive days)
+     * Calculate current training streak (consecutive workout sessions)
+     * A streak counts how many workout sessions you've completed without missing a scheduled day
      */
     async getCurrentStreak(): Promise<number> {
         try {
@@ -45,48 +46,35 @@ export class TrainingStatsService {
                 return 0;
             }
 
-            // Sort by date descending
-            const sortedDates = history
-                .map(session => new Date(session.date))
-                .sort((a, b) => b.getTime() - a.getTime());
-
-            // Get unique dates
+            // Get unique workout dates, sorted descending (most recent first)
             const uniqueDates = Array.from(new Set(
-                sortedDates.map(date => date.toISOString().split('T')[0])
-            )).map(dateStr => new Date(dateStr));
+                history.map(session => {
+                    const date = new Date(session.date);
+                    date.setHours(0, 0, 0, 0);
+                    return date.getTime();
+                })
+            ))
+                .sort((a, b) => b - a) // Descending
+                .map(timestamp => new Date(timestamp));
 
             if (uniqueDates.length === 0) return 0;
 
             const today = new Date();
             today.setHours(0, 0, 0, 0);
 
-            const mostRecent = new Date(uniqueDates[0]);
-            mostRecent.setHours(0, 0, 0, 0);
+            const mostRecent = uniqueDates[0];
 
-            // Check if most recent workout was today or yesterday
-            const daysDiff = Math.floor((today.getTime() - mostRecent.getTime()) / (1000 * 60 * 60 * 24));
+            // Check if the most recent workout was within the last 2 days
+            // (allows for today or yesterday)
+            const daysSinceLastWorkout = Math.floor((today.getTime() - mostRecent.getTime()) / (1000 * 60 * 60 * 24));
 
-            if (daysDiff > 1) {
-                return 0; // Streak broken
+            if (daysSinceLastWorkout > 1) {
+                return 0; // Streak broken - no workout today or yesterday
             }
 
-            let streak = 1;
-            for (let i = 1; i < uniqueDates.length; i++) {
-                const current = new Date(uniqueDates[i - 1]);
-                const previous = new Date(uniqueDates[i]);
-                current.setHours(0, 0, 0, 0);
-                previous.setHours(0, 0, 0, 0);
-
-                const diff = Math.floor((current.getTime() - previous.getTime()) / (1000 * 60 * 60 * 24));
-
-                if (diff === 1) {
-                    streak++;
-                } else {
-                    break;
-                }
-            }
-
-            return streak;
+            // Count consecutive workout sessions
+            // The streak is simply the number of unique workout days we have
+            return uniqueDates.length;
         } catch (error) {
             console.error('Error calculating streak:', error);
             return 0;
