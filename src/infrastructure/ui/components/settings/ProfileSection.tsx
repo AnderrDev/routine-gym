@@ -177,17 +177,17 @@ export const ProfileSection = ({ user, onLogout }: ProfileSectionProps) => {
 
                     {/* Dev Tools */}
                     <div className="pt-4 mt-4 border-t border-gym-border/30">
-                        <p className="text-[10px] text-gym-text-secondary uppercase tracking-widest font-bold mb-2 text-center">Developer Tools</p>
+                        <p className="text-[10px] text-gym-text-secondary uppercase tracking-widest font-bold mb-2 text-center">Rutina Inicial</p>
                         <button
                             onClick={async () => {
-                                if (confirm('⚠️ ESTO BORRARÁ TODOS TUS DATOS y creará datos de prueba. ¿Estás seguro?')) {
+                                if (confirm('⚠️ Esto cargará la rutina de 7 días (Push/Pull/Legs completa). ¿Continuar?')) {
                                     await seedDatabase();
                                     window.location.reload();
                                 }
                             }}
-                            className="w-full bg-gym-card/50 border border-gym-border/50 text-gym-accent font-bold py-2.5 rounded-xl text-xs active:scale-95 transition-all hover:bg-gym-card"
+                            className="w-full bg-gym-accent/10 border border-gym-accent/30 text-gym-accent font-bold py-2.5 rounded-xl text-xs active:scale-95 transition-all hover:bg-gym-accent/20"
                         >
-                            🌱 Sembrar Datos de Prueba
+                            📋 Cargar Rutina de 7 Días
                         </button>
                     </div>
                 </div>
