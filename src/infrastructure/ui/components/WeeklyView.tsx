@@ -1,16 +1,16 @@
 import { WeeklyRoutine } from '../../../domain/entities/WeeklyRoutine';
 import { DayCard } from './DayCard';
-import { RoutineService } from '../../../application/services/RoutineService';
-import { RoutineTracking } from '../../../domain/entities/ExerciseTracking';
+import { useDependencies } from '../../../application/DependencyContext';
+import { WorkoutSession } from '../../../domain/entities/WorkoutSession';
 
 interface WeeklyViewProps {
   routine: WeeklyRoutine;
-  tracking: RoutineTracking | null;
+  weekSessions: WorkoutSession[];
   onDayClick: (dayNumber: number) => void;
-  routineService: RoutineService;
 }
 
-export const WeeklyView = ({ routine, tracking, onDayClick, routineService }: WeeklyViewProps) => {
+export const WeeklyView = ({ routine, weekSessions, onDayClick }: WeeklyViewProps) => {
+  const { routineService } = useDependencies();
   const currentDayNumber = routineService.getCurrentDayNumber();
 
   return (
@@ -21,7 +21,21 @@ export const WeeklyView = ({ routine, tracking, onDayClick, routineService }: We
       </div>
 
       {routine.days.map((day) => {
-        const progress = routineService.getDayProgress(routine, tracking, day.dayNumber);
+        const session = weekSessions.find(s => s.workoutDayId === day.id);
+        const total = day.exercises.length;
+        // Count exercises that have at least one completed set (or use logic matching DayCard intent)
+        const completedCount = session
+          ? session.exercises.filter(e => e.sets.some(s => s.isCompleted)).length
+          : 0;
+
+        const percentage = total > 0 ? Math.round((completedCount / total) * 100) : 0;
+
+        const progress = {
+          completed: completedCount,
+          total: total,
+          percentage: percentage
+        };
+
         return (
           <DayCard
             key={day.dayNumber}

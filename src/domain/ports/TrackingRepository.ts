@@ -1,8 +1,9 @@
-import { RoutineTracking } from '../entities/ExerciseTracking';
+import { WorkoutSession } from '../entities/WorkoutSession';
 
 export interface TrackingRepository {
-  save(tracking: RoutineTracking, modifiedDayId?: string): Promise<void>;
-  load(date?: Date): Promise<RoutineTracking | null>;
-  loadHistory(): Promise<any[]>; // Devuelve el historial de sesiones
+  saveSession(session: WorkoutSession): Promise<void>;
+  getSessionById(sessionId: string): Promise<WorkoutSession | null>;
+  getSessionsByDateRange(startDate: Date, endDate: Date): Promise<WorkoutSession[]>;
+  // Legacy methods can be removed or kept if needed for gradual migration
 }
 

@@ -1,10 +1,10 @@
-import { NestApiTrackingRepository } from '../../infrastructure/api/NestApiTrackingRepository';
+import { DexieTrackingRepository } from '../../infrastructure/persistence/DexieTrackingRepository';
 
 export class TrainingStatsService {
-    private trackingRepository: NestApiTrackingRepository;
+    private trackingRepository: DexieTrackingRepository;
 
     constructor() {
-        this.trackingRepository = new NestApiTrackingRepository();
+        this.trackingRepository = new DexieTrackingRepository();
     }
 
     /**
@@ -12,7 +12,8 @@ export class TrainingStatsService {
      */
     async getTotalTrainingDays(): Promise<number> {
         try {
-            const history = await this.trackingRepository.loadHistory();
+            // Dexie Repo method
+            const history = await this.trackingRepository.getSessionsByDateRange(new Date(0), new Date()); // GetAll
 
             if (!history || history.length === 0) {
                 return 0;
@@ -38,7 +39,7 @@ export class TrainingStatsService {
      */
     async getCurrentStreak(): Promise<number> {
         try {
-            const history = await this.trackingRepository.loadHistory();
+            const history = await this.trackingRepository.getSessionsByDateRange(new Date(0), new Date());
 
             if (!history || history.length === 0) {
                 return 0;
@@ -97,7 +98,7 @@ export class TrainingStatsService {
      */
     async getMonthlyStats(): Promise<{ daysThisMonth: number; totalDays: number }> {
         try {
-            const history = await this.trackingRepository.loadHistory();
+            const history = await this.trackingRepository.getSessionsByDateRange(new Date(0), new Date());
 
             if (!history || history.length === 0) {
                 return { daysThisMonth: 0, totalDays: 0 };

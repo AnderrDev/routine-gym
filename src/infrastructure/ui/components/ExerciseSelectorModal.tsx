@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { CatalogExercise } from '../../../domain/entities/CatalogExercise';
-import { NestApiCatalogRepository } from '../../api/NestApiCatalogRepository';
+import { db } from '../../persistence/db/db';
 import { MobileCard } from './MobileCard';
 import { Search, X, Dumbbell } from 'lucide-react';
 
@@ -20,8 +20,8 @@ export const ExerciseSelectorModal: React.FC<ExerciseSelectorModalProps> = ({
     const [searchTerm, setSearchTerm] = useState('');
     const [isLoading, setIsLoading] = useState(false);
 
-    // Repository instance
-    const [repository] = useState(() => new NestApiCatalogRepository());
+    // Repository instance removed in favor of local DB
+    // const [repository] = useState(() => new NestApiCatalogRepository());
 
     useEffect(() => {
         if (isOpen && exercises.length === 0) {
@@ -44,10 +44,26 @@ export const ExerciseSelectorModal: React.FC<ExerciseSelectorModalProps> = ({
 
     const loadExercises = async () => {
         setIsLoading(true);
-        const data = await repository.getAllExercises();
-        setExercises(data);
-        setFilteredExercises(data);
-        setIsLoading(false);
+        try {
+            const localExercises = await db.exercises.toArray();
+            const catalogData: CatalogExercise[] = localExercises.map(ex => ({
+                id: ex.id,
+                name: ex.name,
+                muscle: ex.muscleGroup,
+                equipment: 'General',
+                difficulty: 'Normal'
+            }));
+
+            // Sort by name
+            catalogData.sort((a, b) => a.name.localeCompare(b.name));
+
+            setExercises(catalogData);
+            setFilteredExercises(catalogData);
+        } catch (error) {
+            console.error('Error loading exercises from DB:', error);
+        } finally {
+            setIsLoading(false);
+        }
     };
 
     if (!isOpen) return null;

@@ -17,7 +17,8 @@ interface ExerciseCardProps {
   onWeightChange?: (weight: number | undefined) => void;
   onShowInfo?: () => void;
   onShowStats?: () => void;
-  onToggleSet?: (setIndex: number, reps?: number) => void;
+  onToggleSet?: (setIndex: number, reps?: number, weight?: number) => void;
+  onRequestEdit?: (setIndex: number, currentReps: number, currentWeight: number) => void;
 }
 
 
@@ -33,15 +34,12 @@ export const ExerciseCard = ({
   onWeightChange,
   onShowInfo,
   onShowStats,
-  onToggleSet
+  onToggleSet,
+  onRequestEdit
 }: ExerciseCardProps) => {
   const [isEditingWeight, setIsEditingWeight] = useState(false);
   const [weightInput, setWeightInput] = useState(weight?.toString() || '');
   const [activeTimer, setActiveTimer] = useState<{ setIndex: number; timeLeft: number } | null>(null);
-
-  // State for Rep Input Modal
-  const [activeSetModal, setActiveSetModal] = useState<{ setIndex: number; currentReps: number } | null>(null);
-  const [isConfirmingSet, setIsConfirmingSet] = useState(false);
 
   const timerIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const timerStartTimeRef = useRef<number | null>(null);
@@ -176,33 +174,21 @@ export const ExerciseCard = ({
 
   // Set Click Handler
   const handleSetClick = (setIndex: number) => {
-    if (!onToggleSet) return;
+    if (!onToggleSet && !onRequestEdit) return;
 
     const isCompleted = completedSets?.[setIndex] || false;
 
     // If set is already completed, toggle it off directly (uncomplete it)
     if (isCompleted) {
-      onToggleSet(setIndex); // Call without reps to toggle off
+      onToggleSet && onToggleSet(setIndex); // Call without reps to toggle off
       return;
     }
 
-    // If set is not completed, open modal to input reps
-    const targetReps = getTargetReps(exercise.reps);
-    setActiveSetModal({
-      setIndex,
-      currentReps: targetReps
-    });
-  };
-
-  const confirmSetReps = async () => {
-    if (activeSetModal && onToggleSet) {
-      setIsConfirmingSet(true);
-      try {
-        await onToggleSet(activeSetModal.setIndex, activeSetModal.currentReps);
-      } finally {
-        setIsConfirmingSet(false);
-        setActiveSetModal(null);
-      }
+    // If set is not completed, we want to open the global modal
+    if (onRequestEdit) {
+      const targetReps = getTargetReps(exercise.reps);
+      const initialWeight = weight || exercise.defaultWeight || 0;
+      onRequestEdit(setIndex, targetReps, initialWeight);
     }
   };
 
@@ -338,53 +324,6 @@ export const ExerciseCard = ({
               </button>
             </div>
           </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Reps Input Modal Overlay */}
-      <AnimatePresence>
-        {activeSetModal && (
-          <div className="absolute inset-0 bg-gym-card/95 backdrop-blur-sm z-20 flex items-center justify-center p-4 animate-in fade-in duration-200" onClick={(e) => { e.stopPropagation(); setActiveSetModal(null); }}>
-            <div className="w-full max-w-[200px] bg-gym-dark border border-gym-border rounded-xl p-4 shadow-2xl space-y-3" onClick={(e) => e.stopPropagation()}>
-              <p className="text-xs text-center text-gym-text-secondary uppercase font-bold tracking-wider">
-                Reps Serie {activeSetModal.setIndex + 1}
-              </p>
-              <div className="flex items-center justify-center gap-3">
-                <button
-                  onClick={() => setActiveSetModal(prev => prev ? { ...prev, currentReps: Math.max(4, prev.currentReps - 1) } : null)}
-                  className="w-8 h-8 rounded-full bg-gym-card border border-gym-border flex items-center justify-center text-white active:scale-90"
-                >
-                  -
-                </button>
-                <span className="text-2xl font-black text-gym-accent w-12 text-center tabular-nums">
-                  {activeSetModal.currentReps}
-                </span>
-                <button
-                  onClick={() => {
-                    const maxReps = getTargetReps(exercise.reps);
-                    setActiveSetModal(prev => prev ? { ...prev, currentReps: Math.min(maxReps, prev.currentReps + 1) } : null);
-                  }}
-                  className="w-8 h-8 rounded-full bg-gym-card border border-gym-border flex items-center justify-center text-white active:scale-90"
-                >
-                  +
-                </button>
-              </div>
-              <button
-                onClick={confirmSetReps}
-                disabled={isConfirmingSet}
-                className="w-full bg-gym-accent text-black font-bold py-2 rounded-lg text-xs uppercase tracking-wide active:scale-95 transition-transform disabled:cursor-not-allowed flex items-center justify-center gap-2"
-              >
-                {isConfirmingSet ? (
-                  <>
-                    <div className="w-4 h-4 border-2 border-black/30 border-t-black rounded-full animate-spin" />
-                    <span>Guardando...</span>
-                  </>
-                ) : (
-                  'Confirmar'
-                )}
-              </button>
-            </div>
-          </div>
         )}
       </AnimatePresence>
 

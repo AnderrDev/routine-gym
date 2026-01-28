@@ -4,12 +4,10 @@ import { MobileLayout } from '../components/MobileLayout';
 import { ProfileSection } from '../components/settings/ProfileSection';
 import { RoutineSettingsSection } from '../components/settings/RoutineSettingsSection';
 import { AuthService } from '../../../application/services/AuthService';
-import { RoutineService } from '../../../application/services/RoutineService';
-import { NestApiRoutineRepository } from '../../api/NestApiRoutineRepository';
-import { NestApiTrackingRepository } from '../../api/NestApiTrackingRepository';
 import { WeeklyRoutine } from '../../../domain/entities/WeeklyRoutine';
 import { RoutineWizardModal } from '../components/RoutineWizardModal';
 import { LoadingSpinner } from '../components/LoadingSpinner';
+import { useDependencies } from '../../../application/DependencyContext';
 
 export const SettingsPage = () => {
     const navigate = useNavigate();
@@ -21,9 +19,7 @@ export const SettingsPage = () => {
     const [isLoading, setIsLoading] = useState(true);
 
     // Services initialization
-    const repository = new NestApiRoutineRepository();
-    const trackingRepository = new NestApiTrackingRepository();
-    const routineService = new RoutineService(repository, trackingRepository);
+    const { routineService } = useDependencies();
 
     useEffect(() => {
         loadRoutine();

@@ -1,33 +1,36 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { WeeklyRoutine } from '../../../domain/entities/WeeklyRoutine';
-import { RoutineTracking } from '../../../domain/entities/ExerciseTracking';
-import { ExerciseInfo } from '../../../domain/entities/ExerciseInfo';
-import { RoutineService } from '../../../application/services/RoutineService';
-import { ExerciseInfoService } from '../../../application/services/ExerciseInfoService';
-import { WeightStatsService } from '../../../application/services/WeightStatsService';
-import { NestApiRoutineRepository } from '../../api/NestApiRoutineRepository';
-import { NestApiTrackingRepository } from '../../api/NestApiTrackingRepository';
-import { WgerExerciseApiRepository } from '../../api/WgerExerciseApiRepository';
+// import { RoutineTracking } from '../../../domain/entities/ExerciseTracking';
+// import { RoutineService } from '../../../application/services/RoutineService';
+// import { ExerciseInfoService } from '../../../application/services/ExerciseInfoService';
+// import { WeightStatsService } from '../../../application/services/WeightStatsService';
+// import { WgerExerciseApiRepository } from '../../api/WgerExerciseApiRepository';
 import { AuthService } from '../../../application/services/AuthService';
 import { WeeklyView } from '../components/WeeklyView';
 import { DailyView } from '../components/DailyView';
 import { ExerciseInfoModal } from '../components/ExerciseInfoModal';
+import { useDependencies } from '../../../application/DependencyContext';
 import { WeightStatsView } from '../components/WeightStatsView';
 import { ExerciseWeightStatsModal } from '../components/ExerciseWeightStatsModal';
 import type { PeriodStats } from '../../../application/services/WeightStatsService';
-import type { ExerciseWeightStats } from '../../../application/services/WeightStatsService';
 import { RoutineWizardModal } from '../components/RoutineWizardModal';
 import { MobileLayout } from '../components/MobileLayout';
-import { Plus, Zap, ChevronLeft, ChevronRight } from 'lucide-react';
 import { LoadingSpinner } from '../components/LoadingSpinner';
+import { Plus, Zap, ChevronLeft, ChevronRight } from 'lucide-react';
 
 type View = 'weekly' | 'daily';
 
 export const HomePage = () => {
   const navigate = useNavigate();
+  const { routineService, trackingService, exerciseInfoService } = useDependencies();
+  const authService = new AuthService();
+  const user = authService.getCurrentUser();
+
   const [routine, setRoutine] = useState<WeeklyRoutine | null>(null);
-  const [tracking, setTracking] = useState<RoutineTracking | null>(null);
+  // Tracking state is now a list of sessions for the current week
+  const [weekSessions, setWeekSessions] = useState<any[]>([]);
+
   const [currentDate, setCurrentDate] = useState(new Date());
   const [isLoading, setIsLoading] = useState(true);
   const [isGenerating, setIsGenerating] = useState(false);
@@ -35,7 +38,7 @@ export const HomePage = () => {
 
   const [currentView, setCurrentView] = useState<View>('weekly');
   const [selectedDayNumber, setSelectedDayNumber] = useState<number | null>(null);
-  const [exerciseInfo, setExerciseInfo] = useState<ExerciseInfo | null>(null);
+  const [exerciseInfo, setExerciseInfo] = useState<any | null>(null);
   const [selectedExerciseName, setSelectedExerciseName] = useState<string>('');
   const [isInfoModalOpen, setIsInfoModalOpen] = useState(false);
   const [isLoadingInfo, setIsLoadingInfo] = useState(false);
@@ -43,14 +46,7 @@ export const HomePage = () => {
   const [currentStats, setCurrentStats] = useState<PeriodStats | null>(null);
   const [isExerciseStatsModalOpen, setIsExerciseStatsModalOpen] = useState(false);
   const [selectedExerciseForStats, setSelectedExerciseForStats] = useState<string>('');
-  const [exerciseStats, setExerciseStats] = useState<ExerciseWeightStats | null>(null);
-
-  const repository = new NestApiRoutineRepository();
-  const trackingRepository = new NestApiTrackingRepository();
-  const routineService = new RoutineService(repository, trackingRepository);
-  const exerciseApiRepository = new WgerExerciseApiRepository();
-  const exerciseInfoService = new ExerciseInfoService(exerciseApiRepository);
-  const weightStatsService = new WeightStatsService();
+  const [exerciseStats, setExerciseStats] = useState<any | null>(null);
 
   const [minDate, setMinDate] = useState<Date | null>(null);
 
@@ -60,7 +56,7 @@ export const HomePage = () => {
 
       // Cargar historial para establecer límites
       try {
-        const history = await routineService.loadHistory();
+        const history = await trackingService.getHistory();
         if (history && history.length > 0) {
           // Encontrar la fecha más antigua
           const dates = history.map((h: any) => new Date(h.date).getTime());
@@ -83,17 +79,22 @@ export const HomePage = () => {
 
       if (savedRoutine) {
         setRoutine(savedRoutine);
-        // Cargar tracking pasando la fecha actual para filtrar por semana
-        const savedTracking = await routineService.loadTracking(savedRoutine, currentDate);
-        setTracking(savedTracking);
+
+        // Cargar tracking (sesiones) de la semana actual
+        const startOfWeek = getStartOfWeek(currentDate);
+        const endOfWeek = new Date(startOfWeek);
+        endOfWeek.setDate(endOfWeek.getDate() + 6);
+        endOfWeek.setHours(23, 59, 59, 999);
+
+        const sessions = await trackingService.getSessionsByDateRange(startOfWeek, endOfWeek);
+        setWeekSessions(sessions);
       } else {
         setRoutine(null);
-        console.log('No routine found in API for current user. Purely remote architecture.');
       }
       setIsLoading(false);
     };
     loadData();
-  }, [currentDate]);
+  }, [currentDate, routineService, trackingService]);
 
   const getStartOfWeek = (date: Date) => {
     const d = new Date(date);
@@ -128,7 +129,7 @@ export const HomePage = () => {
     end.setDate(start.getDate() + 6);
 
     const options: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short' };
-    return `${start.toLocaleDateString('es-ES', options)} - ${end.toLocaleDateString('es-ES', options)}`;
+    return `${start.toLocaleDateString('es-ES', options)} - ${end.toLocaleDateString('es-ES', options)} `;
   };
   const handleDayClick = (dayNumber: number) => {
     setSelectedDayNumber(dayNumber);
@@ -140,21 +141,17 @@ export const HomePage = () => {
     setSelectedDayNumber(null);
   };
 
-  const handleToggleExercise = async (dayNumber: number, exerciseIndex: number) => {
-    if (!routine) return;
-    try {
-      const updatedTracking = await routineService.toggleExerciseTracking(
-        routine,
-        tracking,
-        dayNumber,
-        exerciseIndex
-      );
-      // Forzar actualización del estado con una nueva referencia
-      setTracking({ ...updatedTracking });
-    } catch (error) {
-      console.error('Error al actualizar tracking:', error);
-    }
+  const handleRefetchSessions = async () => {
+    const startOfWeek = getStartOfWeek(currentDate);
+    const endOfWeek = new Date(startOfWeek);
+    endOfWeek.setDate(endOfWeek.getDate() + 6);
+    endOfWeek.setHours(23, 59, 59, 999);
+    const sessions = await trackingService.getSessionsByDateRange(startOfWeek, endOfWeek);
+    setWeekSessions(sessions);
   };
+
+  // NOTE: Logic for toggling/logging sets moved down to DailyView or managed via refetch
+  // Simplification: We will pass the necessary handlers/data to DailyView
 
   const handleWeightChange = async (dayNumber: number, exerciseIndex: number, weight: number | undefined) => {
     if (!routine || weight === undefined) return;
@@ -168,10 +165,6 @@ export const HomePage = () => {
       );
       // Update local routine state
       setRoutine(updatedRoutine);
-
-      // Reload tracking to ensure consistency
-      const refreshedTracking = await routineService.loadTracking(updatedRoutine, currentDate);
-      setTracking(refreshedTracking);
     } catch (error) {
       console.error('Error al actualizar peso:', error);
     }
@@ -199,38 +192,13 @@ export const HomePage = () => {
     setSelectedExerciseName('');
   };
 
-  const handleToggleSet = async (dayNumber: number, exerciseIndex: number, setIndex: number, reps?: number) => {
-    if (!routine) return;
-    try {
-      const selectedDay = routineService.getDayByNumber(routine, dayNumber);
-      if (!selectedDay) return;
-
-      const exercise = selectedDay.exercises[exerciseIndex];
-      if (!exercise) return;
-
-      const updatedTracking = await routineService.toggleSet(
-        routine,
-        tracking,
-        dayNumber,
-        exerciseIndex,
-        setIndex,
-        exercise.sets,
-        reps
-      );
-      // Forzar actualización del estado con una nueva referencia
-      setTracking({ ...updatedTracking });
-    } catch (error) {
-      console.error('Error al actualizar serie:', error);
-    }
-  };
-
   const handleGenerateRoutine = async (config: { trainingDays: number; goal: string; experienceLevel: string }) => {
     if (!user?.id) return;
     setIsGenerating(true);
     try {
       const suggestedRoutine = await routineService.generateRoutine(user.id, config);
       setRoutine(suggestedRoutine);
-      setTracking(null);
+      setWeekSessions([]);
     } catch (error) {
       console.error('Error al generar rutina:', error);
     } finally {
@@ -247,8 +215,9 @@ export const HomePage = () => {
     if (!routine) return;
     setSelectedExerciseForStats(exerciseName);
     setIsExerciseStatsModalOpen(true);
-    const stats = weightStatsService.getExerciseStats(routine, tracking, exerciseName);
-    setExerciseStats(stats);
+    // TODO: Update WeightStatsService to use TrackingService/WorkoutSessions
+    // const stats = weightStatsService.getExerciseStats(routine, tracking, exerciseName);
+    // setExerciseStats(stats);
   };
 
   const handleCloseExerciseStats = () => {
@@ -259,32 +228,21 @@ export const HomePage = () => {
 
   // Actualizar estadísticas cuando cambia el tracking
   useEffect(() => {
-    if (isStatsModalOpen && tracking && currentStats?.period && routine) {
-      const stats = weightStatsService.getPeriodStats(routine, tracking, currentStats.period);
-      // Solo actualizar si el contenido es realmente diferente o es la primera carga
-      setCurrentStats(stats);
-    }
-    // Eliminamos currentStats de las dependencias para evitar el loop infinito
-  }, [tracking, isStatsModalOpen, routine]);
-
-  // Actualizar estadísticas del ejercicio cuando cambia el tracking
-  useEffect(() => {
-    if (isExerciseStatsModalOpen && tracking && selectedExerciseForStats && routine) {
-      const stats = weightStatsService.getExerciseStats(routine, tracking, selectedExerciseForStats);
-      setExerciseStats(stats);
-    }
-  }, [tracking, isExerciseStatsModalOpen, selectedExerciseForStats, routine]);
+    // TODO: Re-enable stats later
+  }, [weekSessions, routine]);
 
   const selectedDay = (selectedDayNumber && routine)
     ? routineService.getDayByNumber(routine, selectedDayNumber)
     : null;
 
-  const authService = new AuthService();
-  const user = authService.getCurrentUser();
   return (
     <MobileLayout>
       {/* Header */}
-      <div className="flex justify-between items-center mb-4">
+      <div className="flex justify-between items-center mb-6">
+        {/* <button onClick={() => navigate(-1)} className="p-2 rounded-full text-white/80 hover:bg-white/10 transition-colors">
+           <ChevronLeft size={24} />
+        </button> */}
+        <div className="w-8"></div>
         <div>
           <h1 className="text-2xl font-black italic tracking-tighter text-white">
             HOLA, <span className="text-gym-accent">{user?.name?.split(' ')[0].toUpperCase() || 'GUERRERO'}</span>
@@ -302,10 +260,10 @@ export const HomePage = () => {
             <button
               onClick={handlePrevWeek}
               disabled={!canGoBack()}
-              className={`p-1.5 rounded-full transition-all ${canGoBack()
+              className={`p - 1.5 rounded - full transition - all ${canGoBack()
                 ? 'hover:bg-gym-border text-white'
                 : 'text-gym-border cursor-not-allowed opacity-30'
-                }`}
+                } `}
             >
               <ChevronLeft className="w-5 h-5" />
             </button>
@@ -314,10 +272,10 @@ export const HomePage = () => {
             </span>
             <button
               onClick={handleNextWeek}
-              className={`p-1.5 rounded-full transition-all ${new Date(currentDate).setDate(new Date(currentDate).getDate() + 7) <= new Date().getTime() + 86400000
+              className={`p - 1.5 rounded - full transition - all ${new Date(currentDate).setDate(new Date(currentDate).getDate() + 7) <= new Date().getTime() + 86400000
                 ? 'hover:bg-gym-border text-white'
                 : 'text-gym-border cursor-not-allowed opacity-30'
-                }`}
+                } `}
               disabled={new Date(currentDate).setDate(new Date(currentDate).getDate() + 7) > new Date().getTime() + 86400000}
             >
               <ChevronRight className="w-5 h-5" />
@@ -351,12 +309,12 @@ export const HomePage = () => {
 
             <div className="space-y-3 pt-2">
               <button
-                onClick={() => setIsWizardOpen(true)}
-                disabled={isGenerating}
+                onClick={() => setIsWizardOpen(true)} disabled={isGenerating}
                 className="w-full bg-gym-accent hover:bg-gym-accent-secondary text-black font-black py-4 rounded-xl transition-all shadow-[0_4px_20px_-5px_rgba(228,253,60,0.4)] flex items-center justify-center gap-2 active:scale-[0.98] text-sm uppercase tracking-wider relative overflow-hidden group"
               >
                 <div className="absolute inset-0 bg-white/20 translate-y-full group-hover:translate-y-0 transition-transform duration-300" />
-                <span className="relative text-white">Generar Rutina Inteligente</span>
+                <Zap className={`w-5 h-5 ${isGenerating ? 'animate-pulse' : ''}`} />
+                {isGenerating ? 'Generando...' : 'GENERAR RUTINA'}
               </button>
 
               <button
@@ -375,9 +333,8 @@ export const HomePage = () => {
             <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
               <WeeklyView
                 routine={routine}
-                tracking={tracking}
+                weekSessions={weekSessions}
                 onDayClick={handleDayClick}
-                routineService={routineService}
               />
             </div>
           )}
@@ -386,15 +343,16 @@ export const HomePage = () => {
               <DailyView
                 day={selectedDay}
                 routine={routine}
-                tracking={tracking}
+                weekSessions={weekSessions}
+                trackingService={trackingService}
                 routineService={routineService}
+                currentDate={currentDate}
                 onBack={handleBack}
+                onSessionUpdate={handleRefetchSessions}
 
-                onToggleExercise={handleToggleExercise}
                 onWeightChange={handleWeightChange}
                 onShowExerciseInfo={handleShowExerciseInfo}
                 onShowExerciseStats={handleShowExerciseStats}
-                onToggleSet={handleToggleSet}
               />
             </div>
           )}

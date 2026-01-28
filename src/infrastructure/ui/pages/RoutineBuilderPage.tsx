@@ -3,7 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { WeeklyRoutine } from '../../../domain/entities/WeeklyRoutine';
 import { Exercise } from '../../../domain/entities/Exercise';
 import { CatalogExercise } from '../../../domain/entities/CatalogExercise';
-import { NestApiRoutineRepository } from '../../api/NestApiRoutineRepository';
+import { useDependencies } from '../../../application/DependencyContext';
 import { StepIndicator } from '../components/StepIndicator';
 import { RoutineSetupStep } from '../components/builder/RoutineSetupStep';
 import { DayConfigStep } from '../components/builder/DayConfigStep';
@@ -34,20 +34,20 @@ export const RoutineBuilderPage = () => {
     const [activeDayIndex, setActiveDayIndex] = useState<number | null>(null);
     const [isExerciseModalOpen, setIsExerciseModalOpen] = useState(false);
 
-    const routineRepository = new NestApiRoutineRepository();
+    const { routineService } = useDependencies();
 
     // Cargar si es edición
     useEffect(() => {
         const loadExisting = async () => {
             if (location.state?.mode === 'edit') {
-                const existing = await routineRepository.load();
+                const existing = await routineService.loadRoutine();
                 if (existing) {
                     setRoutine(existing);
                 }
             }
         };
         loadExisting();
-    }, [location.state]);
+    }, [location.state, routineService]);
 
     const handleNext = () => {
         if (currentStep < STEPS) setCurrentStep(curr => curr + 1);
@@ -69,7 +69,7 @@ export const RoutineBuilderPage = () => {
                 return;
             }
 
-            await routineRepository.save(routine);
+            await routineService.saveRoutine(routine);
             navigate('/', { replace: true });
         } catch (error) {
             console.error(error);
